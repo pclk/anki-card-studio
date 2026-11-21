@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openTab} from './tabs';
 test.beforeEach(async ({page,request},info)=>{
  const id='test'+Date.now().toString(36)+info.testId.replace(/[^a-z0-9]/gi,'').slice(-12);
  const headers={origin:'http://127.0.0.1:3098'};
@@ -68,7 +69,7 @@ test('maths checks show in the Checker and flag maths written as text in Review'
  await page.goto('/');await page.waitForFunction('Store.on && curProject && S.cards.length > 0');
  await page.evaluate(()=>(window as any).eval(`S.cards.push({id:'m1',type:'basic',front:'What is the derivative of x^2?',back:'<code>\\\\frac{a}{b}</code>',extra:'',source:'',tags:[],status:'new',why:'x'},
    {id:'m2',type:'basic',front:'What is \\\\(\\\\frac{d}{dx} x^2\\\\)?',back:'\\\\[2x\\\\]',extra:'',source:'',tags:[],status:'new',why:'x'});save();`));
- await page.locator('#tabs button[data-tab="checker"]').click();
+ await openTab(page,'checker');
  await expect(page.locator('#ckGrid h4',{hasText:'Maths'})).toHaveCount(1);
  await expect(page.locator('#ckGrid h4',{hasText:'Self-contained'})).toHaveCount(1);
  // checker settings are saved for the user, not the project: start from the defaults and put them back afterwards

@@ -4,6 +4,7 @@
  *  - images of your projects (/api/project/…/media/…): network first, the copy from the last time it was shown when
  *    offline, so cards keep their pictures. The Studio deletes this cache when you sign out.
  *  - the rest of /api/*: never cached (card data comes from your account; the Studio keeps its own offline copy)
+ *  - push: a notification when a Mac bridge job ends (see the end of this file)
  */
 const CACHE = "acs-v2";
 const MEDIA = "acs-media";
@@ -77,4 +78,21 @@ self.addEventListener("fetch", (e) => {
       }),
     );
   }
+});
+
+/* Notifications when a Mac bridge job ends (lib/push.ts): {title, body, tag}. A tap opens or focuses the Studio. */
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch {}
+  e.waitUntil(self.registration.showNotification(String(d.title || "Anki Card Studio"), {
+    body: String(d.body || ""), tag: d.tag ? String(d.tag) : undefined, icon: "/icons/icon-192.png",
+  }));
+});
+
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+    const open = list.find((c) => new URL(c.url).origin === location.origin);
+    return open ? open.focus() : self.clients.openWindow("/");
+  }));
 });

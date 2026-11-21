@@ -89,6 +89,50 @@ function renderBridgeSettings(){
       <div class="small muted">added ${esc(ago(d.created))} · last seen ${esc(ago(d.lastSeen))}${d.info && d.info.agents ? ` · runs ${esc(d.info.agents.map(agentName).join(' + ') || 'nothing yet')}` : ''}</div></div>
       <button class="btn sm bad" data-rm="${esc(d.id)}" title="Remove: its token stops working at once">Remove</button></div>`).join('')
     : '<div class="small muted">No device yet.</div>';
+  renderPush();
+}
+
+/* ---- notifications on this device when a job ends (Web Push, lib/push.ts). An iPhone shows them only for the app on
+   the home screen (iOS 16.4+), and subscribing has to happen in the tap itself, so the registration is looked up first. */
+const PUSH = {key: undefined, reg: null};
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const b64urlBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+async function renderPush(){
+  const box = $('#brPush'); if (!box || !Store.hosted) return;
+  const say = t => { box.innerHTML = `<span class="small muted">🔔 ${t}</span>`; };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
+    return say(isIOS() && !standalone() ? 'To be notified when a job ends, add the Studio to your home screen (Share → Add to Home Screen) and open it from there.' : 'This browser can\'t show notifications.');
+  try {
+    PUSH.reg = PUSH.reg || await navigator.serviceWorker.getRegistration('/') || null;
+    const sub = PUSH.reg && await PUSH.reg.pushManager.getSubscription();
+    const r = await brCall('GET', 'push' + (sub ? '?endpoint=' + encodeURIComponent(sub.endpoint) : ''));
+    PUSH.key = r.publicKey;
+    if (!PUSH.key) return say('Notifications when a job ends aren\'t set up on this server (ACS_VAPID_PUBLIC_KEY / ACS_VAPID_PRIVATE_KEY).');
+    if (!PUSH.reg) return say('Notifications need the app\'s offline support, which hasn\'t started yet - reload the page.');
+    if (Notification.permission === 'denied') return say('Notifications are blocked for this site - allow them in the browser\'s (or iOS\'s) settings.');
+    box.innerHTML = `<label class="check small"><input type="checkbox" id="brPushOn"${sub && r.subscribed ? ' checked' : ''}> 🔔 Notify this device when a job ends (finished or failed), even with the Studio closed</label>`;
+    $('#brPushOn').onchange = e => setPush(e.target.checked);
+  } catch (e) { say(`Notifications: ${esc(e.message)}`); }
+}
+async function setPush(on){
+  try {
+    if (on){
+      // first, in the tap: Safari asks for permission only from a user gesture
+      const sub = await PUSH.reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64urlBytes(PUSH.key)});
+      await brCall('POST', 'push', {subscription: sub.toJSON()});
+      toast('This device will be notified when a job ends');
+    } else await pushOff();
+  } catch (e) { toast(Notification.permission === 'denied' ? 'Notifications are blocked for this site' : `Notifications: ${e.message}`, 4000); }
+  renderPush();
+}
+/** this browser stops getting notifications (also when signing out) */
+async function pushOff(){
+  const reg = PUSH.reg || ('serviceWorker' in navigator && await navigator.serviceWorker.getRegistration('/'));
+  const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+  if (!sub) return;
+  await brCall('DELETE', 'push', {endpoint: sub.endpoint}).catch(() => {});
+  await sub.unsubscribe().catch(() => {});
 }
 $('#brDevices').addEventListener('click', async e => {
   const b = e.target.closest('[data-rm]'); if (!b) return;

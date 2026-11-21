@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openTab} from './tabs';
 import {mkdtempSync,writeFileSync,chmodSync,realpathSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
@@ -44,7 +45,7 @@ test('▶ Run on Mac: the agent searches the project with acs.mjs, the answer sh
  const dev=await (await request.post('/api/devices',{headers,data:{name:'Ask Mac'}})).json();
  try {
   await ev(page,'loadDevices()');
-  await page.locator('#tabs button[data-tab=assistant]').click();
+  await openTab(page,'assistant');
   await expect(page.locator('#askRun')).toBeVisible();
   await expect(page.locator('#askInfo')).toContainText('4 cards');
   await page.locator('#askText').fill('Which cards have code that is not Python? Tag the code cards and fix the Java one.');
@@ -89,7 +90,7 @@ test('▶ Run on Mac: the agent searches the project with acs.mjs, the answer sh
   await expect(page.locator('#askList')).toContainText('were applied or discarded');
   // applied once: a reload doesn't offer it again
   await page.reload();await page.waitForFunction('Store.on && curProject && !sync.dirty && S.cards.length');
-  await ev(page,'loadDevices()'); await page.locator('#tabs button[data-tab=assistant]').click(); await ev(page,'pollJobs()');
+  await ev(page,'loadDevices()'); await openTab(page,'assistant'); await ev(page,'pollJobs()');
   await expect(page.locator('#askList .ask-reply')).toContainText('a-java');
   await expect(page.locator('#askList .ask-prop')).toHaveCount(0);
  } finally { await request.delete('/api/devices/'+dev.id,{headers}); }
@@ -97,7 +98,7 @@ test('▶ Run on Mac: the agent searches the project with acs.mjs, the answer sh
 
 test('without a bridge: copy for a chat downloads the project files; a chat\'s actions are looked at, then applied',async({page,request},info)=>{
  const pid=await open(page,request,info);
- await page.locator('#tabs button[data-tab=assistant]').click();
+ await openTab(page,'assistant');
  await expect(page.locator('#askRun')).toBeHidden();
  await page.locator('#askText').fill('Move the cloze cards to their own sub-deck');
  const names:string[]=[], got:Record<string,string>={};
@@ -141,7 +142,7 @@ test('settings, an Anki package, a new project and deleting one - each applied o
  await ev(page,'Store.getIndex().then(x=>{projects=x})'); await page.waitForFunction(`projects.some(x=>x.id===${JSON.stringify(other)})`);
  const oldChecks=await ev(page,'JSON.stringify(SET.checks)');
  try {
-  await page.locator('#tabs button[data-tab=assistant]').click();
+  await openTab(page,'assistant');
   // the snapshot can carry the other projects (read-only) and the card images
   const snap=JSON.parse(await ev(page,`(async()=>{ const s=await askSnapshot(false,{images:true,others:true}); return JSON.stringify({others:s.project.others.map(o=>o.name), media:!!s.media}); })()`));
   expect(snap.others).toContain(other); expect(snap.media).toBe(true);
@@ -190,7 +191,7 @@ test('"apply as soon as they arrive": the changes are applied without a click',a
  const dev=await (await request.post('/api/devices',{headers,data:{name:'Auto Mac'}})).json();
  try {
   await ev(page,'loadDevices()');
-  await page.locator('#tabs button[data-tab=assistant]').click();
+  await openTab(page,'assistant');
   await page.locator('#askText').fill('Tag the code cards.');
   await expect(page.locator('#askAuto')).toBeDisabled();
   await page.locator('#askWrite').check();

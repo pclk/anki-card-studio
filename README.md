@@ -40,6 +40,8 @@ How to use the Studio itself: [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
    | `AUTH_GITHUB_SECRET` | the OAuth app's client secret |
    | `ACS_ALLOWED_GITHUB` | optional: extra GitHub usernames allowed in, comma separated |
    | `ACS_ADMIN_GITHUB` | optional: who manages the list in the app (default `pclk`) |
+   | `ACS_VAPID_PUBLIC_KEY`, `ACS_VAPID_PRIVATE_KEY` | optional: notifications when a Mac bridge job ends — the pair from `npx web-push generate-vapid-keys` |
+   | `ACS_VAPID_SUBJECT` | optional: a `mailto:` or `https:` address the push services can contact about them |
 
 5. **Redeploy** (*Deployments → … → Redeploy*) so the variables take effect. Open the site, sign in with GitHub.
 
@@ -85,7 +87,8 @@ lib/store.ts                  Postgres storage, per user (GitHub account id)
 lib/fetch-readable.ts         "add a web page" as a source, with private-network (SSRF) protection
 lib/bridge.ts                 the Mac bridge's device tokens and jobs ("▶ Run on Mac")
 bridge/acs-bridge.mjs         the bridge itself: runs on your Mac, runs Claude Code or Codex on the jobs
-public/sw.js                  service worker: the app opens offline, libraries cached; /api is never cached
+public/sw.js                  service worker: the app opens offline, libraries cached; /api is never cached; job notifications
+lib/push.ts                   Web Push: the browsers to notify when a Mac bridge job ends
 public/manifest.webmanifest   installable app
 studio/studio.html            the whole Studio (single file)
 skill/anki/                   the Claude skill that makes the cards

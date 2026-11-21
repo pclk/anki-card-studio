@@ -132,6 +132,7 @@ export async function updateUser(owner: string, patch: { role?: string; status?:
   if (patch.signOut) {
     if (row.owner === me) throw new HttpError(400, "use Sign out to end your own session");
     sets.push("signed_out = now()");
+    await db()("delete from acs_push where owner = $1", [owner]);   // no more notifications on the signed-out devices
   }
   if (sets.length) await db()(`update acs_users set ${sets.join(", ")} where owner = $1`, args);
   forgetUser(owner);
@@ -145,7 +146,7 @@ async function wipeUserInner(owner: string, forget: boolean): Promise<void> {
     await db()(`delete from ${t} where owner = $1`, [owner]);
   // the Mac bridge: its jobs (their files went above) and every device token
   await db()("delete from acs_job_events where job in (select id from acs_jobs where owner = $1)", [owner]);
-  for (const t of ["acs_jobs", "acs_devices"]) await db()(`delete from ${t} where owner = $1`, [owner]);
+  for (const t of ["acs_jobs", "acs_devices", "acs_push"]) await db()(`delete from ${t} where owner = $1`, [owner]);
   if (forget) await db()("delete from acs_users where owner = $1", [owner]);
   forgetUser(owner);
 }

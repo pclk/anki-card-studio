@@ -201,6 +201,14 @@ SCHEMA.push(
      text text not null,
      primary key (job, seq))`);
 
+// Web Push (lib/push.ts): the browsers that get a notification when a bridge job ends
+SCHEMA.push(`create table if not exists acs_push (
+     owner text not null,
+     endpoint text not null,
+     keys text not null,
+     created timestamptz not null default now(),
+     primary key (owner, endpoint))`);
+
 /** which SCHEMA a database was last brought up to: kept as the comment on acs_projects */
 export const SCHEMA_FINGERPRINT = "acs-schema " + createHash("sha256").update(SCHEMA.join("\n")).digest("hex").slice(0, 32);
 

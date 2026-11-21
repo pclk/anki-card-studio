@@ -193,8 +193,21 @@ CREATE INDEX ix_cards_nid on cards (nid); CREATE INDEX ix_cards_sched on cards (
   return {blob, notes: cards.length, cards: nCards, media: i};
   } finally { db.close(); }
 }
-/** build and download an .apkg of the cards, with the Export tab's options (also used by the Assistant's export action) */
-async function exportApkg(cards, deckName, progress = () => {}){
+/** on a phone or tablet the .apkg goes to the share sheet (Anki is one of the apps there) instead of the Downloads */
+function apkgShareFile(blob, fname){
+  if (!navigator.canShare || !matchMedia('(pointer: coarse)').matches) return null;
+  const f = new File([blob], fname, {type: 'application/octet-stream'});
+  try { return navigator.canShare({files: [f]}) ? f : null; } catch { return null; }
+}
+/** the share sheet needs a fresh tap: building the deck takes too long to use the Build tap itself */
+function offerApkgShare(el, file){
+  el.insertAdjacentHTML('beforeend', `<div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" data-ex="share">📤 Open in Anki…</button><button class="btn" data-ex="dl">⬇ Save the file</button></div>`);
+  el.querySelector('[data-ex="share"]').onclick = () => navigator.share({files: [file], title: file.name}).catch(e => { if (e.name !== 'AbortError') toast(`Sharing failed: ${e.message} - use Save the file`, 4000); });
+  el.querySelector('[data-ex="dl"]').onclick = () => download(file, file.name);
+}
+/** build and download an .apkg of the cards, with the Export tab's options (also used by the Assistant's export action);
+    share: hand back the file for the share sheet instead of downloading it, where the device has one */
+async function exportApkg(cards, deckName, progress = () => {}, share = false){
   let extra = null, pics = 0, passages = 0;
   if ($('#exSrcPics').checked && (S.sources || []).length){
     extra = {html: {}, media: []};
@@ -208,16 +221,18 @@ async function exportApkg(cards, deckName, progress = () => {}){
   }
   const r = await buildApkg(deckName, cards, {prefix: $('#exPrefix').checked, stripMissing: $('#exStripMissing').checked, extra});
   const fname = deckName.replace(/::/g, ' - ').replace(/[\\/:*?"<>|]+/g, '_') + '.apkg';
-  download(r.blob, fname);
-  return {...r, fname, pics, passages};
+  const shareFile = share ? apkgShareFile(r.blob, fname) : null;
+  if (!shareFile) download(r.blob, fname);
+  return {...r, fname, pics, passages, shareFile};
 }
 $('#btnExport').onclick = async () => {
   const cards = exportCards(); if (!cards.length) return toast('No cards to export with the current selection');
   const deckName = ($('#exDeck').value || S.deck || 'AI Generated Deck').trim();
   $('#btnExport').disabled = true; $('#exResult').innerHTML = '<div class="note">Building…</div>';
   try {
-    const r = await exportApkg(cards, deckName, t => { $('#exResult').innerHTML = `<div class="note">${esc(t)}</div>`; });
-    $('#exResult').innerHTML = `<div class="note ok">Downloaded <b>${esc(r.fname)}</b> - ${r.notes} notes → ${r.cards} cards, ${r.media} images (${(r.blob.size / 1024).toFixed(0)} KB)${r.pics || r.passages ? `; source pictures on ${r.pics} card(s), quoted passages on ${r.passages}` : ''}.</div>`;
+    const r = await exportApkg(cards, deckName, t => { $('#exResult').innerHTML = `<div class="note">${esc(t)}</div>`; }, true);
+    $('#exResult').innerHTML = `<div class="note ok">${r.shareFile ? 'Built' : 'Downloaded'} <b>${esc(r.fname)}</b> - ${r.notes} notes → ${r.cards} cards, ${r.media} images (${(r.blob.size / 1024).toFixed(0)} KB)${r.pics || r.passages ? `; source pictures on ${r.pics} card(s), quoted passages on ${r.passages}` : ''}.</div>`;
+    if (r.shareFile) offerApkgShare($('#exResult .note'), r.shareFile);
   } catch (e) { console.error(e); $('#exResult').innerHTML = `<div class="note bad">Export failed: ${esc(e.message)}</div>`; }
   $('#btnExport').disabled = false;
 };

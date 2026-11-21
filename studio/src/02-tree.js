@@ -88,6 +88,9 @@ function renderScopeBar(){
   const path = []; for (let x = n; x; x = x.parent ? nodeById(x.parent) : null) path.unshift(x.name);
   const cards = S.cards.filter(inScope).length, srcs = (S.sources || []).filter(srcInScope).length;
   bar.innerHTML = `📁 <b>${esc(projName())}</b>${path.map(p => ` › <b>${esc(p)}</b>`).join('')} <span>· ${cards} card(s) · ${srcs} source(s)${n ? ` · deck <code>${esc(nodeDeckOf(n))}</code>` : ''}</span>`;
+  // the phone's title bar: the project, and where in it
+  $('#hdrProj .hp-name').textContent = projName();
+  $('#hdrProj .hp-sub').textContent = (path.length ? path.join(' › ') + ' · ' : '') + `${cards} card${cards === 1 ? '' : 's'}`;
 }
 async function setScope(id){
   for (let x = id && id !== 'root' ? nodeById(id) : null; x; x = x.parent ? nodeById(x.parent) : null) if (x.id !== id) treeClosed.delete(x.id);

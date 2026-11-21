@@ -560,6 +560,7 @@ async function signOutHere(){
   for (const k of [...await idbKeys(Store.offKey('')), ...await idbKeys('cache:project:')]) await idbDel(k);   // cache:project: = before per-account copies
   try { localStorage.removeItem('acs-user'); localStorage.removeItem('acs-hosted'); } catch {}
   try { if (window.caches) await caches.delete('acs-media'); } catch {}
+  try { await pushOff(); } catch {}   // and no more notifications here
   location.href = '/api/auth/signout';
 }
 

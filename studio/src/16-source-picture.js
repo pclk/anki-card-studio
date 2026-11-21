@@ -157,5 +157,6 @@ let DEFAULT_PROMPT = null;
   buildPrompt();
   $('#exDeck').value = S.deck;
   updateTabCounts(); renderDeckSummary(); renderProjects();
+  showTab('review');   // every visit opens on Review, with the project just loaded
   if (S.cards.length) fetchUrlImages();
 })();

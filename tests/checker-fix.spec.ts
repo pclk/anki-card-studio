@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openTab} from './tabs';
 const ev=(page:any,js:string)=>page.evaluate((s:string)=>(window as any).eval(s),js);
 const WHY='<p><b>Tests:</b> recalling the idea in its own words.</p><p><b>Why it matters:</b> later topics build on it, so a shaky grasp here causes errors in every exercise that uses it.</p><p><b>Common mistake:</b> mixing it up with the closely related idea from the same lecture.</p><p><b>Connects to:</b> the next chapter.</p>';
 const LONG='Consider a system where '+'several interacting parts exchange messages, '.repeat(8)+'what is the term for this?';
@@ -189,7 +190,7 @@ test('the rule picker: presets, ticking rules, your own presets; kept with the s
 
 test('checker fixes follow the Checker settings: switched-off checks are neither queued nor asked for',async({page,request},info)=>{
  await open(page,request,info,[CARDS[0],CARDS[2]]);
- await page.locator('#tabs button[data-tab=checker]').click();
+ await openTab(page,'checker');
  const old=await page.evaluate(()=>({...((window as any).eval('ck()'))})), oldRules=await ev(page,'SET.fixRules');
  await ev(page,`SET.fixRules=[...FIX_KEYS]`);
  try {
@@ -201,7 +202,7 @@ test('checker fixes follow the Checker settings: switched-off checks are neither
   const prompt:string=await ev(page,`fixPrompt(fmtItems()[0].cards)`);
   expect(prompt).not.toContain('a short "why"');
   expect(prompt).toContain('Front too long');
-  await page.locator('#tabs button[data-tab=checker]').click();
+  await openTab(page,'checker');
   await page.locator('#ck_front_max_chars').fill('0');await page.locator('#ck_front_max_chars').dispatchEvent('change');
   await page.locator('#tabs button[data-tab=revise]').click();
   await expect(page.locator('#fqUses')).not.toContainText('long front');

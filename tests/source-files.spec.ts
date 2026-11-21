@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {openTab} from './tabs';
 import {createRequire} from 'node:module';
 import {execFileSync} from 'node:child_process';
 import {mkdtempSync,readFileSync} from 'node:fs';
@@ -30,7 +31,7 @@ async function setup(page:Page,request:any,info:any,tag:string,cards:any[]=[]){
  await page.goto('/');await page.waitForFunction('Store.on && curProject && !sync.dirty && window.pdfjsLib');
  await page.evaluate(()=>(window as any).eval('SET.showCopy=true;applyCopyButtons()'));   // these tests use the 📋 Copy buttons (hidden unless chosen in Settings); this browser only, not saved
  const pdf=await lecturePdf();
- await page.locator('#tabs button[data-tab=sources]').click();
+ await openTab(page,'sources');
  await page.locator('#srcFile').setInputFiles({name:'lecture.pdf',mimeType:'application/pdf',buffer:pdf});
  await expect(page.locator('#srcList')).toContainText('lecture.pdf');
  return pdf;

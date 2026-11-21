@@ -5,7 +5,7 @@ function toggleSidebar(open){
   setTimeout(checkCompact, 200);
 }
 $('#sbHandle').onclick = () => toggleSidebar();
-try { if (localStorage.getItem('acs-sidebar') === '1') document.body.classList.add('sb-open'); } catch {}
+try { if (localStorage.getItem('acs-sidebar') === '1' && !matchMedia('(max-width:700px)').matches) document.body.classList.add('sb-open'); } catch {}
 let PANE = 'preview';
 try { PANE = localStorage.getItem('acs-pane') || 'preview'; } catch {}
 function setPane(p){
@@ -59,7 +59,6 @@ $('#mbNext').onclick = () => {
 $('#hudPrev').onclick = () => move(-1);
 $('#hudEdit').onclick = () => { const f = $('#fieldsPanel'); f.scrollIntoView({behavior: 'smooth', block: 'start'}); };
 $('#hudNext').onclick = () => move(1);
-$('#mbChange').onclick = () => { leader = {shown: false}; showLeader($('#mbChange')); };
 /* ---- swipe the card (touch): right = approve, left = exclude, tap = flip.
    A swipe may be diagonal (Settings → Swiping sets the angle and distance); steeper movements scroll the card. */
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -162,33 +161,37 @@ $('#undoBtn').onclick = () => {
     if (s0.mode !== 'swipe') return;
     const need = Math.max(50, host.offsetWidth * SET.swipe.dist / 100);
     const far = Math.abs(s0.dx) > need, fast = Math.abs(s0.dx) > 40 && Math.abs(s0.dx) / dt > 0.65;
-    if (e.type === 'touchend' && (far || fast)){
-      const dir = s0.dx > 0 ? 1 : -1, c = curCard(), r = host.getBoundingClientRect();
-      const info = {id: c.id, prev: c.status, recheck: !!c.recheck, status: dir > 0 ? 'ok' : 'drop'};
-      burst(dir, {x: r.left + r.width / 2 + s0.dx * .5, y: Math.max(80, Math.min(innerHeight - 80, r.top + Math.min(r.height, innerHeight) * .42 + s0.dy * .5))});
-      // a frozen copy of this card flies away; the real card box draws the next card underneath at once,
-      // so the old card never shows again
-      const ghost = document.createElement('div');
-      ghost.className = 'preview-host swipe-ghost';
-      ghost.style.cssText = `position:absolute;left:${host.offsetLeft}px;top:${host.offsetTop}px;width:${host.offsetWidth}px;height:${host.offsetHeight}px;` +
-        `margin:0;z-index:8;pointer-events:none;transform:${host.style.transform}`;
-      ghost.attachShadow({mode: 'open'}).innerHTML = host.shadowRoot ? host.shadowRoot.innerHTML : host.innerHTML;
-      host.parentNode.insertBefore(ghost, host.nextSibling);
-      host.classList.remove('swiping'); host.style.transition = 'none'; host.style.transform = ''; host.style.opacity = '0';
-      so.style.opacity = sd.style.opacity = 0;
-      // set (never toggle) the status, then draw the next card straight away into the hidden real box
-      setCardStatus(c, info.status); save(); nextUnreviewed();   // nextUnreviewed re-renders list, counts and preview
-      requestAnimationFrame(() => {
-        host.style.transition = '';
-        host.animate([{transform: 'scale(.95)', opacity: 0}, {transform: 'scale(1)', opacity: 1}], {duration: 220, easing: 'ease-out', fill: 'none'});
-        host.style.opacity = '';
-      });
-      ghost.animate([{transform: ghost.style.transform, opacity: 1}, {transform: `translate(${dir * 130}vw, ${s0.dy * 1.5}px) rotate(${dir * 24}deg)`, opacity: 0}],
-                    {duration: 280, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards'}).onfinish = () => ghost.remove();
-      if (navigator.vibrate) try { navigator.vibrate(dir > 0 ? 14 : [10, 40, 10]); } catch {}
-      offerUndo(info);
-    } else { host.classList.add('back'); reset(); setTimeout(() => host.classList.remove('back'), 300); }
+    if (e.type === 'touchend' && (far || fast)) fly(s0.dx > 0 ? 1 : -1, s0.dx, s0.dy);
+    else { host.classList.add('back'); reset(); setTimeout(() => host.classList.remove('back'), 300); }
   };
+  /** the card leaves: right (dir 1) = approve, left = exclude; dx, dy: where the finger took it */
+  function fly(dir, dx = 0, dy = 0){
+    const c = curCard(); if (!c) return;
+    const r = host.getBoundingClientRect();
+    const info = {id: c.id, prev: c.status, recheck: !!c.recheck, status: dir > 0 ? 'ok' : 'drop'};
+    burst(dir, {x: r.left + r.width / 2 + dx * .5, y: Math.max(80, Math.min(innerHeight - 80, r.top + Math.min(r.height, innerHeight) * .42 + dy * .5))});
+    // a frozen copy of this card flies away; the real card box draws the next card underneath at once,
+    // so the old card never shows again
+    const ghost = document.createElement('div');
+    ghost.className = 'preview-host swipe-ghost';
+    ghost.style.cssText = `position:absolute;left:${host.offsetLeft}px;top:${host.offsetTop}px;width:${host.offsetWidth}px;height:${host.offsetHeight}px;` +
+      `margin:0;z-index:8;pointer-events:none;transform:${host.style.transform}`;
+    ghost.attachShadow({mode: 'open'}).innerHTML = host.shadowRoot ? host.shadowRoot.innerHTML : host.innerHTML;
+    host.parentNode.insertBefore(ghost, host.nextSibling);
+    host.classList.remove('swiping'); host.style.transition = 'none'; host.style.transform = ''; host.style.opacity = '0';
+    so.style.opacity = sd.style.opacity = 0;
+    // set (never toggle) the status, then draw the next card straight away into the hidden real box
+    setCardStatus(c, info.status); save(); nextUnreviewed();   // nextUnreviewed re-renders list, counts and preview
+    requestAnimationFrame(() => {
+      host.style.transition = '';
+      host.animate([{transform: 'scale(.95)', opacity: 0}, {transform: 'scale(1)', opacity: 1}], {duration: 220, easing: 'ease-out', fill: 'none'});
+      host.style.opacity = '';
+    });
+    ghost.animate([{transform: ghost.style.transform || 'none', opacity: 1}, {transform: `translate(${dir * 130}vw, ${dy * 1.5}px) rotate(${dir * 24}deg)`, opacity: 0}],
+                  {duration: 280, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards'}).onfinish = () => ghost.remove();
+    if (navigator.vibrate) try { navigator.vibrate(dir > 0 ? 14 : [10, 40, 10]); } catch {}
+    offerUndo(info);
+  }
   host.addEventListener('touchend', end); host.addEventListener('touchcancel', end);
 })();
 window.addEventListener('resize', debounce(checkCompact, 80));

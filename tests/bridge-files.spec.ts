@@ -1,4 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
+import {openTab} from './tabs';
 import {createRequire} from 'node:module';
 // ▶ Run on Mac with real source files: every attachment must have a name the server (and the bridge) accepts, and two
 // sources must never collapse into one file. A failed upload must not leave a job stuck "sending".
@@ -23,7 +24,7 @@ async function setup(page:Page,request:any,tag:string,names:string[]){
  const dev=await (await request.post('/api/devices',{headers,data:{name:'files test'}})).json();
  await page.addInitScript(id=>localStorage.setItem('acs-current',id),pid);
  await page.goto('/');await page.waitForFunction('Store.on && Store.hosted && curProject && !sync.dirty && window.pdfjsLib');
- await page.locator('#tabs button[data-tab=sources]').click();
+ await openTab(page,'sources');
  for (const name of names){
   await page.locator('#srcFile').setInputFiles({name,mimeType:'application/pdf',buffer:await pdf(name)});
   await expect(page.locator('#srcList')).toContainText(name);

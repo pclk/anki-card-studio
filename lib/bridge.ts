@@ -22,6 +22,7 @@ import * as st from "./store";
 import { HttpError } from "./store";
 import { allowedLogins, adminLogins } from "./allow";
 import { applyRegistry, getUserRow } from "./users";
+import { notify } from "./push";
 import type { User } from "./user";
 
 export const TOKEN_PREFIX = "acsd_";
@@ -334,6 +335,8 @@ export async function finishJob(user: User, id: string, body: Record<string, unk
   const error = ok ? null : pgText(clip(body.error, 1000)) || (body.ok === true ? (j.kind === "ask" ? "there was no answer" : `no ${need} was made`) : "the run failed");
   await db()("update acs_jobs set status = $2, error = $3, outputs = $4, finished_at = now(), heartbeat_at = now() where id = $1",
     [id, ok ? "done" : "failed", error, JSON.stringify(outputs)]);
+  const what = j.kind === "cards" ? "Cards ready" : j.kind === "ask" ? "Answer ready" : "Revision ready";
+  await notify(user.owner, { title: ok ? what : "Job failed", body: ok ? j.title : `${j.title}: ${error}`, tag: id });
   return view(await getJob(user.owner, id));
 }
 

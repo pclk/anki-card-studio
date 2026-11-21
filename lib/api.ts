@@ -18,6 +18,8 @@
  *   GET|DELETE /api/jobs/<id>; POST /api/jobs/<id>/(queue|cancel|imported); GET /api/jobs/<id>/events?after=n
  *   PUT  /api/jobs/<id>/in/<name>   (chunked like media)  the job's files, while it is uploading
  *   GET  /api/jobs/<id>/out/<name>                        the result the bridge uploaded
+ *   GET  /api/push[?endpoint=…] -> {publicKey, subscribed}; POST /api/push {subscription}; DELETE /api/push {endpoint}
+ *        notifications when a job ends (lib/push.ts)
  * The bridge itself, with "Authorization: Bearer acsd_…" (a device token reaches these and nothing else):
  *   POST /api/bridge/hello {version, agents}; POST /api/bridge/claim {agents} -> {job | null}
  *   GET  /api/bridge/jobs/<id>/in/<name>; POST /api/bridge/jobs/<id>/events [{type, text}] -> {cancel}
@@ -35,6 +37,7 @@ import type { User } from "./user";
 import { envLogins, adminLogins, forgetAllowedCache, allowedLogins } from "./allow";
 import * as us from "./users";
 import * as br from "./bridge";
+import * as push from "./push";
 
 export const API_VERSION = "2";
 
@@ -139,6 +142,12 @@ async function handleApiInner(req: Request, parts: string[], user: User | null):
         if (!j.outputs.includes(p[3])) return json(404, { ok: false, error: "not found" });
         return await fileResponse(req, url, o, id, "jobout", st.checkName(p[3]));
       }
+    }
+
+    if (p.length === 1 && p[0] === "push") {
+      if (m === "GET") { const ep = url.searchParams.get("endpoint"); return json(200, { publicKey: push.vapidPublicKey(), subscribed: !!ep && await push.hasSubscription(o, ep) }); }
+      if (m === "POST") { await push.subscribe(o, JSON.parse((await req.text()) || "{}").subscription); return json(200, { ok: true }); }
+      if (m === "DELETE") { await push.unsubscribe(o, JSON.parse((await req.text()) || "{}").endpoint); return json(200, { ok: true }); }
     }
 
     if (p.length === 1 && p[0] === "settings") {

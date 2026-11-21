@@ -303,6 +303,8 @@ async function restore(){
   }
   applyAccountStatus();
   if (Store.hosted && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // ask the browser not to clear the offline copies when space runs low (Safari otherwise may, for a site not used for a while)
+  if (Store.hosted && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
   if (Store.on) await loadSettings();
   projects = await Store.getIndex().catch(() => null) || [];
   if (Store.on && !projects.length) await migrateBrowserProjects(Store.hosted ? undefined : true);

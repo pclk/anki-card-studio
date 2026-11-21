@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Anki Card Studio</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
@@ -180,7 +180,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
 
 @media (max-width:760px){
   header{padding:0 10px;gap:8px} nav.tabs button{padding:15px 8px 13px}
-  .grid2{grid-template-columns:minmax(0,1fr)}
+  .grid2,.grid2[style]{grid-template-columns:minmax(0,1fr)!important}
   .dlg{grid-template-columns:minmax(0,1fr);height:auto}
   .dlg .side{border-right:0;border-bottom:1px solid var(--line);max-height:34vh}
   .stage-wrap{min-height:45vh}
@@ -326,7 +326,6 @@ body:has(#tab-review.active .review.phone) #toast{bottom:20px}
 #mobileBar .mrow{display:flex;gap:6px;align-items:flex-end}
 #mobileBar textarea{flex:1;min-height:40px;max-height:110px;resize:none;font-size:15px}
 #mobileBar #mbNext{white-space:nowrap;min-height:40px}
-#mobileBar #mbChange{min-height:40px}
 /* swipe */
 .preview-wrap{position:relative}
 #previewHost.swiping{transition:none}
@@ -391,6 +390,90 @@ input,textarea{max-width:100%}
 .keycap.listening{outline:2px solid var(--accent)}
 .leadrow{display:grid;grid-template-columns:54px 1fr 110px 28px;gap:6px;align-items:center}
 .pill.edited{background:color-mix(in srgb,#8250df 18%,transparent);color:#8250df}
+/* ---- phone shell (up to 700px, studio/src/21-phone.js): a title bar on top, the tabs as an icon bar at the bottom,
+   More for the rest. env(safe-area-inset-*) keeps clear of the notch / Dynamic Island and the home indicator */
+#hdrProj,#tabMore,.ti,#sbScrim{display:none}
+dialog.sheet{width:min(420px,96vw);padding:8px}
+.sheet-grip{width:38px;height:5px;border-radius:3px;background:var(--line);margin:2px auto 8px}
+.more-list{display:flex;flex-direction:column;gap:2px}
+.more-item{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:12px;font-size:16px;cursor:pointer}
+.more-item:hover,.more-item:focus-visible{background:var(--panel2)} .more-item.on{color:var(--accent);font-weight:600}
+.more-item .ti{display:block;width:24px;height:24px;flex:none;color:var(--muted)} .more-item.on .ti{color:var(--accent)}
+.more-item .pill{margin-left:auto}
+.more-item:last-child{border-top:1px solid var(--line);border-radius:0 0 12px 12px;margin-top:4px}
+#reviewEmpty{display:flex;flex-direction:column;align-items:center;gap:8px}
+@media (max-width:700px){
+  :root{--top-h:calc(48px + env(safe-area-inset-top));--tab-h:calc(52px + env(safe-area-inset-bottom));--bar-h:58px}
+  body{padding-bottom:var(--tab-h);-webkit-tap-highlight-color:transparent}
+  main,body.rv-phone main{padding:10px max(10px,env(safe-area-inset-right)) 16px max(10px,env(safe-area-inset-left))}
+  /* title bar (no backdrop-filter here: it would make the header the box the fixed tab bar is placed in) */
+  header,body.rv-phone header{height:var(--top-h);padding:env(safe-area-inset-top) 58px 0 max(14px,env(safe-area-inset-left));gap:8px;background:var(--panel)}
+  header h1,body.rv-phone header h1{display:none}
+  #hdrProj{display:flex;flex-direction:column;justify-content:center;flex:1;min-width:0;border:0;background:none;padding:0;text-align:left;cursor:pointer;line-height:1.2}
+  #hdrProj .hp-name{font-size:17px;font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hdrProj .hp-name::after{content:"";display:inline-block;width:7px;height:7px;margin:0 0 3px 7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg)}
+  #hdrProj .hp-sub{font-size:12px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hdrProj .hp-sub:empty{display:none}
+  #sbHandle,body.rv-phone #sbHandle,body.sb-open #sbHandle{top:calc(env(safe-area-inset-top) + 6px);right:max(10px,env(safe-area-inset-right));width:36px;height:36px;padding:0;border:0;border-radius:50%;
+    background:var(--panel2);color:var(--text);font-size:0;z-index:62;display:flex;align-items:center;justify-content:center}
+  #sbHandle::after{content:"☰";font-size:17px} body.sb-open #sbHandle::after{content:"✕";font-size:16px;font-weight:700}
+  body:has(#tab-review.active) #scopeBar{display:none}
+  #scopeBar{display:none}
+  /* tab bar */
+  nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;height:var(--tab-h);display:flex;gap:0;overflow:visible;
+    padding:0 max(4px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px,env(safe-area-inset-left));
+    background:color-mix(in srgb,var(--panel) 94%,transparent);-webkit-backdrop-filter:saturate(1.8) blur(18px);backdrop-filter:saturate(1.8) blur(18px);border-top:1px solid var(--line)}
+  nav.tabs button,body.rv-phone nav.tabs button{flex:1 1 0;min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    padding:4px 0 2px;border:0;font-size:10.5px;font-weight:500;letter-spacing:.01em;color:var(--muted);overflow:hidden;white-space:nowrap}
+  nav.tabs button.active,body.rv-phone nav.tabs button.active{color:var(--accent);font-weight:600}
+  nav.tabs button .ti{display:block;width:25px;height:25px;flex:none}
+  nav.tabs button.active .ti{stroke-width:2.1}
+  nav.tabs .n,nav.tabs .pill{display:none!important}
+  nav.tabs button.tab-x,body.rv-phone nav.tabs button.tab-x{display:none}
+  #tabMore,body.rv-phone #tabMore{display:flex}
+  nav.tabs button[data-badge]:not([data-badge=""])::after{content:attr(data-badge);position:absolute;top:3px;left:calc(50% + 5px);min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;
+    border-radius:9px;background:var(--bad);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center;font-variant-numeric:tabular-nums}
+  nav.tabs button[data-tab=revise][data-badge]:not([data-badge=""])::after{background:var(--warn)}
+  /* projects & settings: a full screen sheet */
+  #sidebar{width:100%;padding:calc(env(safe-area-inset-top) + 54px) max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 24px) max(16px,env(safe-area-inset-left));z-index:61}
+  body.sb-open main{margin-right:0}
+  body.sb-open{overflow:hidden}
+  .tree{max-height:none}
+  .tn{padding:9px 8px;font-size:15px}
+  /* touch-sized controls */
+  .btn{min-height:40px;border-radius:10px} a.btn{text-decoration:none} .btn.sm{min-height:34px;padding:6px 11px;font-size:13px;border-radius:9px}
+  input[type=text],input[type=number],input[type=url],input[type=search],select{min-height:40px;border-radius:10px}
+  .panel{border-radius:14px;padding:14px}
+  /* dialogs come up from the bottom */
+  dialog:not(#irDlg){width:100vw;max-width:100vw;margin:auto 0 0;border-radius:18px 18px 0 0;border-width:1px 0 0;max-height:calc(100dvh - env(safe-area-inset-top) - 12px);padding-bottom:env(safe-area-inset-bottom)}
+  dialog.sheet{padding:8px 10px calc(env(safe-area-inset-bottom) + 10px)}
+  dialog[open]:not(#irDlg){animation:sheetUp .22s cubic-bezier(.2,.9,.3,1)}
+  #toast{bottom:calc(var(--tab-h) + 14px)}
+  #brPill{left:max(10px,env(safe-area-inset-left));bottom:calc(var(--tab-h) + 10px)}
+  /* review: the card fills what the bars leave; the decision bar stays in reach above the tab bar */
+  .review.phone{padding-bottom:4px}
+  .review.phone .preview-host{min-height:max(300px,calc(100dvh - var(--top-h) - var(--tab-h) - var(--bar-h) - 32px));border-radius:18px}
+  .review.phone #fieldsPanel{scroll-margin-top:calc(var(--top-h) + 8px)}
+  .review.phone #mobileBar{position:sticky;bottom:calc(var(--tab-h) + 8px);z-index:25;gap:8px;padding:8px;border-radius:18px;
+    background:color-mix(in srgb,var(--panel) 96%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);box-shadow:0 6px 24px rgba(0,0,0,.16)}
+  #mobileBar textarea{min-height:40px;border-radius:12px;font-size:16px;padding:9px 12px;font-family:inherit;line-height:1.35}
+  #mobileBar #mbNext{flex:none;min-height:40px;min-width:84px;padding:0 14px;border-radius:12px;justify-content:center;font-weight:600}
+  #undoPill{bottom:calc(var(--tab-h) + var(--bar-h) + 20px)}
+  /* Export: the build button stays in reach while the options scroll */
+  #tab-export .row:has(> #btnExport){position:sticky;bottom:calc(var(--tab-h) + 10px);z-index:5}
+  #tab-export .row:has(> #btnExport) .spacer{display:none}
+  #btnExport{flex:1;justify-content:center;min-height:50px;border-radius:14px;font-size:16px;box-shadow:0 6px 20px color-mix(in srgb,var(--accent) 35%,transparent)}
+  body:has(#tab-review.active .review.phone) #toast{bottom:calc(var(--tab-h) + var(--bar-h) + 20px)}
+  body:has(#tab-review.active .review.phone) #brPill{bottom:calc(var(--tab-h) + var(--bar-h) + 18px)}
+  .review.phone .cardlist{padding-top:calc(env(safe-area-inset-top) + 10px);padding-bottom:calc(env(safe-area-inset-bottom) + 10px)}
+  #phoneHud button{width:34px;height:34px}
+  #phoneHud #hudPos{width:auto;height:30px;padding:0 12px;font-size:13px;font-variant-numeric:tabular-nums;cursor:pointer}
+  #hudPos::after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 2px 7px;border:solid currentColor;border-width:0 1.6px 1.6px 0;transform:rotate(45deg);opacity:.8}
+  body:has(.review.phone.cards-open) #sbHandle{display:none}
+}
+@media (max-width:700px) and (pointer:coarse){ .btn:hover{background:var(--panel)} .btn.primary:hover{background:var(--accent)} }
+@keyframes sheetUp{from{transform:translateY(40%);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){ dialog[open]{animation:none!important} }
 </style>
 <!-- sanitizer:start -->
 <script>/*! @license DOMPurify 3.4.18 | (c) Cure53 and other contributors | Released under the Apache license 2.0 and Mozilla Public License 2.0 | github.com/cure53/DOMPurify/blob/3.4.18/LICENSE */
@@ -405,18 +488,22 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
 <body>
 <header>
   <h1 title="Anki Card Studio">ACS</h1>
+  <button id="hdrProj" type="button" title="Projects, data &amp; settings"><span class="hp-name"></span><span class="hp-sub"></span></button>
   <nav class="tabs" id="tabs">
-    <button data-tab="sources"><span class="n">1</span>Sources <span id="tabSrcCount" class="pill"></span></button>
-    <button data-tab="checker"><span class="n">2</span>Checker <span id="tabCkCount" class="pill" title="settings changed from the defaults"></span></button>
-    <button data-tab="prompt" class="active"><span class="n">3</span>Prompt</button>
-    <button data-tab="analytics"><span class="n">4</span>Analytics <span id="tabAnaCount" class="pill" title="cards with an error from the checker"></span></button>
-    <button data-tab="review"><span class="n">5</span>Review <span id="tabReviewCount" class="pill"></span></button>
+    <button data-tab="sources" class="tab-x"><span class="n">1</span>Sources <span id="tabSrcCount" class="pill"></span></button>
+    <button data-tab="checker" class="tab-x"><span class="n">2</span>Checker <span id="tabCkCount" class="pill" title="settings changed from the defaults"></span></button>
+    <button data-tab="prompt"><span class="n">3</span>Prompt</button>
+    <button data-tab="analytics" class="tab-x"><span class="n">4</span>Analytics <span id="tabAnaCount" class="pill" title="cards with an error from the checker"></span></button>
+    <button data-tab="review" class="active"><span class="n">5</span>Review <span id="tabReviewCount" class="pill"></span></button>
     <button data-tab="revise"><span class="n">6</span>Revise <span id="tabReviseCount" class="pill"></span></button>
     <button data-tab="export"><span class="n">7</span>Export</button>
-    <button data-tab="assistant" title="Ask Claude about this project: it can read, search and filter everything, and propose changes">✦ Assistant</button>
+    <button data-tab="assistant" class="tab-x" title="Ask Claude about this project: it can read, search and filter everything, and propose changes">✦ Assistant</button>
+    <button id="tabMore" type="button" aria-haspopup="dialog">More</button>
   </nav>
 </header>
-<button id="sbHandle" title="Projects, data &amp; settings (\ key)">☰</button>
+<button id="sbHandle" title="Projects, data &amp; settings (\ key)" aria-label="Projects, data &amp; settings">☰</button>
+<div id="sbScrim"></div>
+<dialog id="moreDlg" class="sheet" aria-label="More"><div class="sheet-grip"></div><div id="moreList" class="more-list"></div></dialog>
 <aside id="sidebar" aria-label="Projects and settings">
   <div class="sbsec">
     <div class="row"><h3>Projects</h3><span class="spacer"></span><button class="btn sm" id="btnNewProject" title="New project">＋ Project</button></div>
@@ -479,6 +566,7 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
       <div class="br-opts" id="brOpts"></div>
       <datalist id="brModels"></datalist>
       <div class="row" style="gap:8px"><button class="btn sm" id="brScript">⬇ acs-bridge.mjs</button><button class="btn sm" id="brJobsOpen">🖥 Jobs</button></div>
+      <div id="brPush" class="stack" style="gap:4px"></div>
       <details class="small"><summary>Managing the bridge on the Mac</summary>
         <div class="stack" style="gap:4px;margin-top:4px">
           <span><code>node ~/.acs-bridge/acs-bridge.mjs status</code> - which account and agents, and whether it runs in the background</span>
@@ -576,7 +664,7 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
     <div id="ckGrid" class="ck-grid"></div>
   </div>
 </section>
-<section class="tab active" id="tab-prompt">
+<section class="tab" id="tab-prompt">
   <div class="grid2">
     <div class="panel stack">
       <h2>Build the prompt</h2>
@@ -744,8 +832,8 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
   </div>
   <div id="anaRoot" class="stack" style="gap:14px"></div>
 </section>
-<section class="tab" id="tab-review">
-  <div id="reviewEmpty" class="panel empty">No cards yet - import Claude's output first.</div>
+<section class="tab active" id="tab-review">
+  <div id="reviewEmpty" class="panel empty" hidden><div style="font-size:34px">🗂</div><b>No cards here yet</b><div class="small">Build a prompt for Claude, then import what it makes (or run it on your Mac).</div><div><button class="btn primary" onclick="showTab('prompt')">Make cards →</button></div></div>
   <div class="review" id="reviewUI" hidden>
     <aside class="panel cardlist">
       <div class="progress" id="progBar" title="approved / change / excluded"></div>
@@ -812,7 +900,7 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
           <label class="check small" title="Show the source page / passage inside Source (needs the source in the Sources step)"><input type="checkbox" id="srcPrev" checked> Source picture</label>
         </div>
         <div class="preview-host" id="previewHost"></div>
-        <div id="phoneHud"><button id="hudPrev" aria-label="Previous card">‹</button><span id="hudPos"></span><span id="hudStatus"></span><span class="spacer"></span><button id="hudImgs" aria-label="Review images" title="Review images">🖼</button><button id="hudEdit" aria-label="Edit this card" title="Edit this card">✎</button><button id="hudNext" aria-label="Next card">›</button></div>
+        <div id="phoneHud"><button id="hudPrev" aria-label="Previous card">‹</button><button type="button" id="hudPos" aria-label="Card list"></button><span id="hudStatus"></span><span class="spacer"></span><button id="hudImgs" aria-label="Review images" title="Review images">🖼</button><button id="hudEdit" aria-label="Edit this card" title="Edit this card">✎</button><button id="hudNext" aria-label="Next card">›</button></div>
         <div class="swipe-stamp st-ok" id="stampOk">APPROVE</div><div class="swipe-stamp st-drop" id="stampDrop">EXCLUDE</div>
         <div id="whyBox" class="whybox" hidden>
           <div class="row" style="gap:8px"><b class="small">Hidden notes</b><span class="spacer"></span>
@@ -826,9 +914,7 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
     </div>
     <div id="cardsScrim"></div>
     <div id="mobileBar">
-      <div class="mrow"><textarea id="mbNote" rows="1" placeholder="What should change? (optional)"></textarea>
-        <button class="btn" id="mbChange" title="Request-change menu" aria-label="Request-change menu">✎</button><button class="btn" id="mbNext">Next ›</button></div>
-      <div class="small muted">Swipe the card → approve · ← exclude · tap to flip</div>
+      <div class="mrow" title="Swipe the card: → approve, ← exclude; tap it to flip"><textarea id="mbNote" rows="1" placeholder="What should change? (optional)"></textarea><button class="btn" id="mbNext">Next ›</button></div>
     </div>
     <div id="swipeGlow"><i class="g-drop"></i><i class="g-ok"></i></div><div id="fxLayer"></div>
     <div id="undoPill"><span class="dot"></span><span id="undoText"></span><button id="undoBtn">Undo</button></div>
@@ -5778,6 +5864,7 @@ async function signOutHere(){
   for (const k of [...await idbKeys(Store.offKey('')), ...await idbKeys('cache:project:')]) await idbDel(k);   // cache:project: = before per-account copies
   try { localStorage.removeItem('acs-user'); localStorage.removeItem('acs-hosted'); } catch {}
   try { if (window.caches) await caches.delete('acs-media'); } catch {}
+  try { await pushOff(); } catch {}   // and no more notifications here
   location.href = '/api/auth/signout';
 }
 
@@ -6086,6 +6173,8 @@ async function restore(){
   }
   applyAccountStatus();
   if (Store.hosted && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  // ask the browser not to clear the offline copies when space runs low (Safari otherwise may, for a site not used for a while)
+  if (Store.hosted && navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {});
   if (Store.on) await loadSettings();
   projects = await Store.getIndex().catch(() => null) || [];
   if (Store.on && !projects.length) await migrateBrowserProjects(Store.hosted ? undefined : true);
@@ -6343,6 +6432,9 @@ function renderScopeBar(){
   const path = []; for (let x = n; x; x = x.parent ? nodeById(x.parent) : null) path.unshift(x.name);
   const cards = S.cards.filter(inScope).length, srcs = (S.sources || []).filter(srcInScope).length;
   bar.innerHTML = `📁 <b>${esc(projName())}</b>${path.map(p => ` › <b>${esc(p)}</b>`).join('')} <span>· ${cards} card(s) · ${srcs} source(s)${n ? ` · deck <code>${esc(nodeDeckOf(n))}</code>` : ''}</span>`;
+  // the phone's title bar: the project, and where in it
+  $('#hdrProj .hp-name').textContent = projName();
+  $('#hdrProj .hp-sub').textContent = (path.length ? path.join(' › ') + ' · ' : '') + `${cards} card${cards === 1 ? '' : 's'}`;
 }
 async function setScope(id){
   for (let x = id && id !== 'root' ? nodeById(id) : null; x; x = x.parent ? nodeById(x.parent) : null) if (x.id !== id) treeClosed.delete(x.id);
@@ -6643,6 +6735,7 @@ $('#btnSrcPaste').onclick = async () => {
 function showTab(name){
   $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   $$('section.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+  $('#tabMore').classList.toggle('active', !!$('#tabs button.tab-x.active'));   // phones: a tab kept under More
   if (name === 'review') renderReview();
   if (name === 'revise') renderReviseSummary();
   if (name === 'export') renderExport();
@@ -6664,6 +6757,9 @@ function updateTabCounts(){
   const ro = $('#filter option[value=recheck]'); if (ro) ro.textContent = `Re-check (global revision)${rc ? ' · ' + rc : ''}`; const so = $('#filter option[value=skipped]'), sn = S.cards.filter(c => c.skipped_checks && Object.keys(c.skipped_checks).length).length; if (so) so.textContent = `Checks skipped by AI${sn ? ' · ' + sn : ''}`; $('#tabReviewCount').hidden = !S.cards.length;
   const bi = brokenImages().length;   // cards to change + broken images to redo
   $('#tabReviseCount').textContent = ch + bi ? String(ch + bi) : ''; $('#tabReviseCount').hidden = !(ch + bi);
+  // the phone's bottom bar shows them as badges on the icons
+  $('#tabs button[data-tab=review]').dataset.badge = S.cards.length && n ? String(n) : '';
+  $('#tabs button[data-tab=revise]').dataset.badge = ch + bi ? String(ch + bi) : '';
   const bo = $('#filter option[value=brokenimg]'); if (bo) bo.textContent = `Broken images${bi ? ' · ' + bi : ''}`;
 }
 
@@ -8463,7 +8559,7 @@ function toggleSidebar(open){
   setTimeout(checkCompact, 200);
 }
 $('#sbHandle').onclick = () => toggleSidebar();
-try { if (localStorage.getItem('acs-sidebar') === '1') document.body.classList.add('sb-open'); } catch {}
+try { if (localStorage.getItem('acs-sidebar') === '1' && !matchMedia('(max-width:700px)').matches) document.body.classList.add('sb-open'); } catch {}
 let PANE = 'preview';
 try { PANE = localStorage.getItem('acs-pane') || 'preview'; } catch {}
 function setPane(p){
@@ -8517,7 +8613,6 @@ $('#mbNext').onclick = () => {
 $('#hudPrev').onclick = () => move(-1);
 $('#hudEdit').onclick = () => { const f = $('#fieldsPanel'); f.scrollIntoView({behavior: 'smooth', block: 'start'}); };
 $('#hudNext').onclick = () => move(1);
-$('#mbChange').onclick = () => { leader = {shown: false}; showLeader($('#mbChange')); };
 /* ---- swipe the card (touch): right = approve, left = exclude, tap = flip.
    A swipe may be diagonal (Settings → Swiping sets the angle and distance); steeper movements scroll the card. */
 const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8620,33 +8715,37 @@ $('#undoBtn').onclick = () => {
     if (s0.mode !== 'swipe') return;
     const need = Math.max(50, host.offsetWidth * SET.swipe.dist / 100);
     const far = Math.abs(s0.dx) > need, fast = Math.abs(s0.dx) > 40 && Math.abs(s0.dx) / dt > 0.65;
-    if (e.type === 'touchend' && (far || fast)){
-      const dir = s0.dx > 0 ? 1 : -1, c = curCard(), r = host.getBoundingClientRect();
-      const info = {id: c.id, prev: c.status, recheck: !!c.recheck, status: dir > 0 ? 'ok' : 'drop'};
-      burst(dir, {x: r.left + r.width / 2 + s0.dx * .5, y: Math.max(80, Math.min(innerHeight - 80, r.top + Math.min(r.height, innerHeight) * .42 + s0.dy * .5))});
-      // a frozen copy of this card flies away; the real card box draws the next card underneath at once,
-      // so the old card never shows again
-      const ghost = document.createElement('div');
-      ghost.className = 'preview-host swipe-ghost';
-      ghost.style.cssText = `position:absolute;left:${host.offsetLeft}px;top:${host.offsetTop}px;width:${host.offsetWidth}px;height:${host.offsetHeight}px;` +
-        `margin:0;z-index:8;pointer-events:none;transform:${host.style.transform}`;
-      ghost.attachShadow({mode: 'open'}).innerHTML = host.shadowRoot ? host.shadowRoot.innerHTML : host.innerHTML;
-      host.parentNode.insertBefore(ghost, host.nextSibling);
-      host.classList.remove('swiping'); host.style.transition = 'none'; host.style.transform = ''; host.style.opacity = '0';
-      so.style.opacity = sd.style.opacity = 0;
-      // set (never toggle) the status, then draw the next card straight away into the hidden real box
-      setCardStatus(c, info.status); save(); nextUnreviewed();   // nextUnreviewed re-renders list, counts and preview
-      requestAnimationFrame(() => {
-        host.style.transition = '';
-        host.animate([{transform: 'scale(.95)', opacity: 0}, {transform: 'scale(1)', opacity: 1}], {duration: 220, easing: 'ease-out', fill: 'none'});
-        host.style.opacity = '';
-      });
-      ghost.animate([{transform: ghost.style.transform, opacity: 1}, {transform: `translate(${dir * 130}vw, ${s0.dy * 1.5}px) rotate(${dir * 24}deg)`, opacity: 0}],
-                    {duration: 280, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards'}).onfinish = () => ghost.remove();
-      if (navigator.vibrate) try { navigator.vibrate(dir > 0 ? 14 : [10, 40, 10]); } catch {}
-      offerUndo(info);
-    } else { host.classList.add('back'); reset(); setTimeout(() => host.classList.remove('back'), 300); }
+    if (e.type === 'touchend' && (far || fast)) fly(s0.dx > 0 ? 1 : -1, s0.dx, s0.dy);
+    else { host.classList.add('back'); reset(); setTimeout(() => host.classList.remove('back'), 300); }
   };
+  /** the card leaves: right (dir 1) = approve, left = exclude; dx, dy: where the finger took it */
+  function fly(dir, dx = 0, dy = 0){
+    const c = curCard(); if (!c) return;
+    const r = host.getBoundingClientRect();
+    const info = {id: c.id, prev: c.status, recheck: !!c.recheck, status: dir > 0 ? 'ok' : 'drop'};
+    burst(dir, {x: r.left + r.width / 2 + dx * .5, y: Math.max(80, Math.min(innerHeight - 80, r.top + Math.min(r.height, innerHeight) * .42 + dy * .5))});
+    // a frozen copy of this card flies away; the real card box draws the next card underneath at once,
+    // so the old card never shows again
+    const ghost = document.createElement('div');
+    ghost.className = 'preview-host swipe-ghost';
+    ghost.style.cssText = `position:absolute;left:${host.offsetLeft}px;top:${host.offsetTop}px;width:${host.offsetWidth}px;height:${host.offsetHeight}px;` +
+      `margin:0;z-index:8;pointer-events:none;transform:${host.style.transform}`;
+    ghost.attachShadow({mode: 'open'}).innerHTML = host.shadowRoot ? host.shadowRoot.innerHTML : host.innerHTML;
+    host.parentNode.insertBefore(ghost, host.nextSibling);
+    host.classList.remove('swiping'); host.style.transition = 'none'; host.style.transform = ''; host.style.opacity = '0';
+    so.style.opacity = sd.style.opacity = 0;
+    // set (never toggle) the status, then draw the next card straight away into the hidden real box
+    setCardStatus(c, info.status); save(); nextUnreviewed();   // nextUnreviewed re-renders list, counts and preview
+    requestAnimationFrame(() => {
+      host.style.transition = '';
+      host.animate([{transform: 'scale(.95)', opacity: 0}, {transform: 'scale(1)', opacity: 1}], {duration: 220, easing: 'ease-out', fill: 'none'});
+      host.style.opacity = '';
+    });
+    ghost.animate([{transform: ghost.style.transform || 'none', opacity: 1}, {transform: `translate(${dir * 130}vw, ${dy * 1.5}px) rotate(${dir * 24}deg)`, opacity: 0}],
+                  {duration: 280, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards'}).onfinish = () => ghost.remove();
+    if (navigator.vibrate) try { navigator.vibrate(dir > 0 ? 14 : [10, 40, 10]); } catch {}
+    offerUndo(info);
+  }
   host.addEventListener('touchend', end); host.addEventListener('touchcancel', end);
 })();
 window.addEventListener('resize', debounce(checkCompact, 80));
@@ -9967,8 +10066,21 @@ CREATE INDEX ix_cards_nid on cards (nid); CREATE INDEX ix_cards_sched on cards (
   return {blob, notes: cards.length, cards: nCards, media: i};
   } finally { db.close(); }
 }
-/** build and download an .apkg of the cards, with the Export tab's options (also used by the Assistant's export action) */
-async function exportApkg(cards, deckName, progress = () => {}){
+/** on a phone or tablet the .apkg goes to the share sheet (Anki is one of the apps there) instead of the Downloads */
+function apkgShareFile(blob, fname){
+  if (!navigator.canShare || !matchMedia('(pointer: coarse)').matches) return null;
+  const f = new File([blob], fname, {type: 'application/octet-stream'});
+  try { return navigator.canShare({files: [f]}) ? f : null; } catch { return null; }
+}
+/** the share sheet needs a fresh tap: building the deck takes too long to use the Build tap itself */
+function offerApkgShare(el, file){
+  el.insertAdjacentHTML('beforeend', `<div class="row" style="gap:8px;margin-top:8px"><button class="btn primary" data-ex="share">📤 Open in Anki…</button><button class="btn" data-ex="dl">⬇ Save the file</button></div>`);
+  el.querySelector('[data-ex="share"]').onclick = () => navigator.share({files: [file], title: file.name}).catch(e => { if (e.name !== 'AbortError') toast(`Sharing failed: ${e.message} - use Save the file`, 4000); });
+  el.querySelector('[data-ex="dl"]').onclick = () => download(file, file.name);
+}
+/** build and download an .apkg of the cards, with the Export tab's options (also used by the Assistant's export action);
+    share: hand back the file for the share sheet instead of downloading it, where the device has one */
+async function exportApkg(cards, deckName, progress = () => {}, share = false){
   let extra = null, pics = 0, passages = 0;
   if ($('#exSrcPics').checked && (S.sources || []).length){
     extra = {html: {}, media: []};
@@ -9982,16 +10094,18 @@ async function exportApkg(cards, deckName, progress = () => {}){
   }
   const r = await buildApkg(deckName, cards, {prefix: $('#exPrefix').checked, stripMissing: $('#exStripMissing').checked, extra});
   const fname = deckName.replace(/::/g, ' - ').replace(/[\\/:*?"<>|]+/g, '_') + '.apkg';
-  download(r.blob, fname);
-  return {...r, fname, pics, passages};
+  const shareFile = share ? apkgShareFile(r.blob, fname) : null;
+  if (!shareFile) download(r.blob, fname);
+  return {...r, fname, pics, passages, shareFile};
 }
 $('#btnExport').onclick = async () => {
   const cards = exportCards(); if (!cards.length) return toast('No cards to export with the current selection');
   const deckName = ($('#exDeck').value || S.deck || 'AI Generated Deck').trim();
   $('#btnExport').disabled = true; $('#exResult').innerHTML = '<div class="note">Building…</div>';
   try {
-    const r = await exportApkg(cards, deckName, t => { $('#exResult').innerHTML = `<div class="note">${esc(t)}</div>`; });
-    $('#exResult').innerHTML = `<div class="note ok">Downloaded <b>${esc(r.fname)}</b> - ${r.notes} notes → ${r.cards} cards, ${r.media} images (${(r.blob.size / 1024).toFixed(0)} KB)${r.pics || r.passages ? `; source pictures on ${r.pics} card(s), quoted passages on ${r.passages}` : ''}.</div>`;
+    const r = await exportApkg(cards, deckName, t => { $('#exResult').innerHTML = `<div class="note">${esc(t)}</div>`; }, true);
+    $('#exResult').innerHTML = `<div class="note ok">${r.shareFile ? 'Built' : 'Downloaded'} <b>${esc(r.fname)}</b> - ${r.notes} notes → ${r.cards} cards, ${r.media} images (${(r.blob.size / 1024).toFixed(0)} KB)${r.pics || r.passages ? `; source pictures on ${r.pics} card(s), quoted passages on ${r.passages}` : ''}.</div>`;
+    if (r.shareFile) offerApkgShare($('#exResult .note'), r.shareFile);
   } catch (e) { console.error(e); $('#exResult').innerHTML = `<div class="note bad">Export failed: ${esc(e.message)}</div>`; }
   $('#btnExport').disabled = false;
 };
@@ -10155,6 +10269,7 @@ let DEFAULT_PROMPT = null;
   buildPrompt();
   $('#exDeck').value = S.deck;
   updateTabCounts(); renderDeckSummary(); renderProjects();
+  showTab('review');   // every visit opens on Review, with the project just loaded
   if (S.cards.length) fetchUrlImages();
 })();
 /* ====================================================================== IMAGE REVIEW */
@@ -10531,6 +10646,50 @@ function renderBridgeSettings(){
       <div class="small muted">added ${esc(ago(d.created))} · last seen ${esc(ago(d.lastSeen))}${d.info && d.info.agents ? ` · runs ${esc(d.info.agents.map(agentName).join(' + ') || 'nothing yet')}` : ''}</div></div>
       <button class="btn sm bad" data-rm="${esc(d.id)}" title="Remove: its token stops working at once">Remove</button></div>`).join('')
     : '<div class="small muted">No device yet.</div>';
+  renderPush();
+}
+
+/* ---- notifications on this device when a job ends (Web Push, lib/push.ts). An iPhone shows them only for the app on
+   the home screen (iOS 16.4+), and subscribing has to happen in the tap itself, so the registration is looked up first. */
+const PUSH = {key: undefined, reg: null};
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const b64urlBytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+async function renderPush(){
+  const box = $('#brPush'); if (!box || !Store.hosted) return;
+  const say = t => { box.innerHTML = `<span class="small muted">🔔 ${t}</span>`; };
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window))
+    return say(isIOS() && !standalone() ? 'To be notified when a job ends, add the Studio to your home screen (Share → Add to Home Screen) and open it from there.' : 'This browser can\'t show notifications.');
+  try {
+    PUSH.reg = PUSH.reg || await navigator.serviceWorker.getRegistration('/') || null;
+    const sub = PUSH.reg && await PUSH.reg.pushManager.getSubscription();
+    const r = await brCall('GET', 'push' + (sub ? '?endpoint=' + encodeURIComponent(sub.endpoint) : ''));
+    PUSH.key = r.publicKey;
+    if (!PUSH.key) return say('Notifications when a job ends aren\'t set up on this server (ACS_VAPID_PUBLIC_KEY / ACS_VAPID_PRIVATE_KEY).');
+    if (!PUSH.reg) return say('Notifications need the app\'s offline support, which hasn\'t started yet - reload the page.');
+    if (Notification.permission === 'denied') return say('Notifications are blocked for this site - allow them in the browser\'s (or iOS\'s) settings.');
+    box.innerHTML = `<label class="check small"><input type="checkbox" id="brPushOn"${sub && r.subscribed ? ' checked' : ''}> 🔔 Notify this device when a job ends (finished or failed), even with the Studio closed</label>`;
+    $('#brPushOn').onchange = e => setPush(e.target.checked);
+  } catch (e) { say(`Notifications: ${esc(e.message)}`); }
+}
+async function setPush(on){
+  try {
+    if (on){
+      // first, in the tap: Safari asks for permission only from a user gesture
+      const sub = await PUSH.reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64urlBytes(PUSH.key)});
+      await brCall('POST', 'push', {subscription: sub.toJSON()});
+      toast('This device will be notified when a job ends');
+    } else await pushOff();
+  } catch (e) { toast(Notification.permission === 'denied' ? 'Notifications are blocked for this site' : `Notifications: ${e.message}`, 4000); }
+  renderPush();
+}
+/** this browser stops getting notifications (also when signing out) */
+async function pushOff(){
+  const reg = PUSH.reg || ('serviceWorker' in navigator && await navigator.serviceWorker.getRegistration('/'));
+  const sub = reg && reg.pushManager && await reg.pushManager.getSubscription();
+  if (!sub) return;
+  await brCall('DELETE', 'push', {endpoint: sub.endpoint}).catch(() => {});
+  await sub.unsubscribe().catch(() => {});
 }
 $('#brDevices').addEventListener('click', async e => {
   const b = e.target.closest('[data-rm]'); if (!b) return;
@@ -11148,6 +11307,69 @@ wireDrop($('#askDrop'), $('#askFile'), async files => {
   }
   ASK.proposals.set('drop', p); ASK.done.delete('drop'); renderAsk();
 });
+/* ====================================================================== PHONE SHELL */
+/* Up to 700px wide the header is a title bar (the project; a tap opens Projects & settings) and the tabs are a bar of
+   icons at the bottom: Review, Revise, Prompt, Export and More, which holds the rest (the .tab-x tabs). The layout
+   itself is CSS (the end of the stylesheet); this adds the icons, the More sheet and the browser's colours. */
+const phoneShell = () => matchMedia('(max-width:700px)').matches;
+const TAB_ICONS = {
+  review: '<rect x="4" y="6" width="13" height="15" rx="2.5"/><path d="M8 3h9.5A2.5 2.5 0 0 1 20 5.5V17"/><path d="M7.5 13.5l2.2 2.2 4-4.4"/>',
+  revise: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+  prompt: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  export: '<path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v3.5A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5V15"/>',
+  sources: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+  checker: '<path d="M12 3l7 3v5.5c0 4.4-3 8-7 9.5-4-1.5-7-5.1-7-9.5V6z"/><path d="M8.8 12l2.2 2.2 4.2-4.4"/>',
+  analytics: '<path d="M5 20V11M12 20V5M19 20v-6"/>',
+  assistant: '<path d="M12 2.5c.7 5 4.5 8.8 9.5 9.5-5 .7-8.8 4.5-9.5 9.5-.7-5-4.5-8.8-9.5-9.5 5-.7 8.8-4.5 9.5-9.5z"/>',
+  more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>',
+  settings: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+};
+const tabIcon = k => `<svg class="ti" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${TAB_ICONS[k]}</svg>`;
+$$('#tabs button[data-tab]').forEach(b => b.insertAdjacentHTML('afterbegin', tabIcon(b.dataset.tab)));
+$('#tabMore').insertAdjacentHTML('afterbegin', tabIcon('more'));
+
+/* More: the tabs that don't fit the bar, then Projects & settings */
+function openMore(){
+  const label = b => [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join('').replace('✦', '').trim();
+  const tabs = $$('#tabs button.tab-x').filter(b => !b.hidden);
+  $('#moreList').innerHTML = tabs.map(b => `<button type="button" class="more-item${b.classList.contains('active') ? ' on' : ''}" data-go="${b.dataset.tab}">${tabIcon(b.dataset.tab)}<span>${esc(label(b))}</span>${b.querySelector('.pill:not(:empty):not([hidden])') ? `<span class="pill">${esc(b.querySelector('.pill').textContent)}</span>` : ''}</button>`).join('')
+    + `<button type="button" class="more-item" data-go="sidebar">${tabIcon('settings')}<span>Projects, data &amp; settings</span></button>`;
+  $('#moreDlg').showModal();
+  document.activeElement.blur();   // no item looks picked before one is
+}
+$('#tabMore').onclick = openMore;
+$('#moreList').onclick = e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  $('#moreDlg').close();
+  if (b.dataset.go === 'sidebar') toggleSidebar(true); else showTab(b.dataset.go);
+};
+// a tap on the backdrop (outside the sheet) closes it
+$('#moreDlg').addEventListener('click', e => { if (e.target === $('#moreDlg')) $('#moreDlg').close(); });
+
+/* the "3 / 14" pill on the card opens the card list */
+$('#hudPos').onclick = () => $('#reviewUI').classList.add('cards-open');
+
+/* the title bar opens Projects & settings; on a phone they cover the screen, so picking a project closes them */
+$('#hdrProj').onclick = () => toggleSidebar(true);
+$('#sbScrim').onclick = () => toggleSidebar(false);
+$('#tree').addEventListener('click', e => { if (phoneShell() && e.target.closest('.tn') && !e.target.closest('.tog')) setTimeout(() => toggleSidebar(false), 120); });
+
+/* the browser's bars take the colour of the title bar (light, dark, or the theme chosen in the Studio) */
+function syncThemeColor(){
+  const c = getComputedStyle(document.body).getPropertyValue('--panel').trim(); if (!c) return;
+  let m = $$('meta[name="theme-color"]');
+  if (!m.length){ const x = document.createElement('meta'); x.name = 'theme-color'; document.head.appendChild(x); m = [x]; }
+  m.forEach(x => { x.removeAttribute('media'); x.content = c; });
+}
+syncThemeColor();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', syncThemeColor);
+new MutationObserver(syncThemeColor).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+
+/* iPhone and iPad zoom in on every text box with text under 16px and stay zoomed. maximum-scale stops that zoom; iOS
+   still lets you pinch to zoom (elsewhere maximum-scale would block pinching, so it is set only on iOS) */
+if (isIOS()){
+  const v = $('meta[name=viewport]'); if (v && !/maximum-scale/.test(v.content)) v.content += ', maximum-scale=1';
+}
 </script><!-- app:end -->
 </body>
 </html>

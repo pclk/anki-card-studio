@@ -236,6 +236,7 @@ $('#btnSrcPaste').onclick = async () => {
 function showTab(name){
   $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   $$('section.tab').forEach(s => s.classList.toggle('active', s.id === 'tab-' + name));
+  $('#tabMore').classList.toggle('active', !!$('#tabs button.tab-x.active'));   // phones: a tab kept under More
   if (name === 'review') renderReview();
   if (name === 'revise') renderReviseSummary();
   if (name === 'export') renderExport();
@@ -257,6 +258,9 @@ function updateTabCounts(){
   const ro = $('#filter option[value=recheck]'); if (ro) ro.textContent = `Re-check (global revision)${rc ? ' · ' + rc : ''}`; const so = $('#filter option[value=skipped]'), sn = S.cards.filter(c => c.skipped_checks && Object.keys(c.skipped_checks).length).length; if (so) so.textContent = `Checks skipped by AI${sn ? ' · ' + sn : ''}`; $('#tabReviewCount').hidden = !S.cards.length;
   const bi = brokenImages().length;   // cards to change + broken images to redo
   $('#tabReviseCount').textContent = ch + bi ? String(ch + bi) : ''; $('#tabReviseCount').hidden = !(ch + bi);
+  // the phone's bottom bar shows them as badges on the icons
+  $('#tabs button[data-tab=review]').dataset.badge = S.cards.length && n ? String(n) : '';
+  $('#tabs button[data-tab=revise]').dataset.badge = ch + bi ? String(ch + bi) : '';
   const bo = $('#filter option[value=brokenimg]'); if (bo) bo.textContent = `Broken images${bi ? ' · ' + bi : ''}`;
 }
 

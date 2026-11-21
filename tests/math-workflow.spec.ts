@@ -1,4 +1,5 @@
 import {test,expect} from '@playwright/test';
+import {openTab} from './tabs';
 import {createRequire} from 'node:module';
 import {readFile} from 'node:fs/promises';
 const nodeRequire=createRequire(process.cwd()+'/package.json');
@@ -20,7 +21,7 @@ test('math file import → formatting revision → saved re-check → Anki packa
  const clean={id:'math-cloze',type:'cloze',text:'The square is {{c1::\\(x^2\\)}}.',extra:'',why:'Recall notation.'};
  await page.locator('#importFile').setInputFiles({name:'anki_bundle.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({deck:pid,cards:[bad,clean]}))});
  await expect(page.locator('#importResult')).toContainText('2 new cards');
- await page.locator('#tabs button[data-tab=checker]').click();
+ await openTab(page,'checker');
  const old=await page.evaluate(()=>({...((window as any).eval('ck()'))})), oldRules=await page.evaluate(()=>(window as any).eval('SET.fixRules'));
  try {
   for(const k of ['outside_refs','unshown_code','code_as_text','code_language','unshown_math']) await page.locator('#ck_'+k).selectOption('off');
