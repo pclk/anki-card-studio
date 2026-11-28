@@ -28,7 +28,7 @@
  *
  * Kept free of Next.js so the tests can call it directly.
  */
-import { transaction } from "./db";
+import { db, transaction } from "./db";
 import { gunzipSync } from "node:zlib";
 import * as st from "./store";
 import { HttpError } from "./store";
@@ -37,6 +37,7 @@ import type { User } from "./user";
 import { envLogins, adminLogins, forgetAllowedCache, allowedLogins } from "./allow";
 import * as us from "./users";
 import * as br from "./bridge";
+import { forgetIdle, idleGeneration, rememberIdle, wakeBridges } from "./bridge-cache";
 import * as push from "./push";
 
 export const API_VERSION = "2";
@@ -113,6 +114,8 @@ async function handleApiInner(req: Request, parts: string[], user: User | null):
         if (envLogins().includes(login)) return json(400, { ok: false, error: "this username is set in ACS_ALLOWED_GITHUB on Vercel - remove it there" });
         await st.removeAllowed(login);
         forgetAllowedCache();
+        // its Mac bridges are refused on their next ask, not when their cached answer runs out
+        for (const r of await db()<{ owner: string }>("select owner from acs_users where login = $1", [login])) await wakeBridges(r.owner);
         return json(200, await list());
       }
     }
@@ -238,7 +241,11 @@ async function bridgeDeviceApi(req: Request, p: string[], user: User): Promise<R
   const m = req.method, url = new URL(req.url);
   const body = async () => JSON.parse((await req.text()) || "{}");
   if (p.length === 1 && p[0] === "hello" && m === "POST") return json(200, await br.hello(user, await body()));
-  if (p.length === 1 && p[0] === "claim" && m === "POST") return json(200, { ok: true, job: await br.claimJob(user, (await body()).agents) });
+  if (p.length === 1 && p[0] === "claim" && m === "POST") {
+    const gen = await idleGeneration(user.owner), { agents } = await body(), job = await br.claimJob(user, agents), auth = req.headers.get("authorization") || "";
+    if (job) await forgetIdle(auth); else if (user.device) await rememberIdle(auth, user.owner, user.device, agents, gen);
+    return json(200, { ok: true, job });
+  }
   if (p[0] === "jobs" && p[1]) {
     const id = br.checkJobId(p[1]);
     if (p.length === 4 && p[2] === "in" && m === "GET") {

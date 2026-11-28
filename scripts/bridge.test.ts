@@ -12,6 +12,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { setDb, db } from "../lib/db";
 import { handleApi } from "../lib/api";
 import { deviceUser } from "../lib/bridge";
+import { idleClaim } from "../lib/bridge-cache";
 import * as us from "../lib/users";
 import { forgetAllowedCache } from "../lib/allow";
 import type { User } from "../lib/user";
@@ -65,6 +66,9 @@ before(async () => {
     const headers = new Headers(); for (const [k, v] of Object.entries(req.headers)) if (typeof v === "string") headers.set(k, v);
     const r = new Request(url, { method: req.method, headers, body: ["GET", "HEAD"].includes(req.method!) ? undefined : Buffer.concat(chunks) });
     const bearer = req.headers.authorization;
+    if (bearer && req.method === "POST" && url.pathname === "/api/bridge/claim" && await idleClaim(bearer, (await r.clone().json().catch(() => ({})))?.agents)) {
+      res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ ok: true, job: null })); return;
+    }
     const user = bearer ? await deviceUser(bearer) : req.headers["x-user"] === "bob" ? B : req.headers["x-user"] === "alice" ? A : null;
     const out = await handleApi(r, url.pathname.replace(/^\/api\//, "").split("/"), user);
     res.writeHead(out.status, Object.fromEntries(out.headers)); res.end(Buffer.from(await out.arrayBuffer()));
@@ -263,6 +267,36 @@ test("a running job whose bridge went quiet fails; agents the job doesn't use ar
   assert.equal((await call("alice", "GET", "jobs?project=p6")).json[0].status, "failed");
   assert.equal((await job(id)).error, "the bridge stopped responding");
   void j;
+});
+
+test("an idle bridge's asks are answered from the cache until a job is queued or the account changes", async () => {
+  const d = await addDevice(), claim = async () => (await call(d, "POST", "bridge/claim", { agents: ["claude"] }));
+  const id1 = await queuedJob("p9");
+  assert.equal((await claim()).json.job.id, id1);
+  await db()("update acs_jobs set status = 'done', finished_at = now() where id = $1", [id1]);
+  assert.equal((await claim()).json.job, null);                     // looked up: nothing
+  // a change the cache isn't told about (only a queued job, a removed device or an account change wake it) stays unseen…
+  await db()("update acs_jobs set status = 'queued', device = null where id = $1", [id1]);
+  assert.equal((await claim()).json.job, null);
+  // …and the device still shows as seen, though its asks no longer reach the database
+  await db()("update acs_devices set last_seen = now() - interval '1 hour' where id = $1", [d.id]);
+  const seen = (await call("alice", "GET", "devices")).json.find((x: { id: string }) => x.id === d.id).lastSeen;
+  assert.ok(Date.now() - Date.parse(seen) < 60_000, seen);
+  // a job queued from the Studio wakes it: the oldest queued job is handed out
+  const id2 = await queuedJob("p9");
+  assert.equal((await claim()).json.job.id, id1);
+  assert.equal((await claim()).json.job.id, id1);                   // its answer "lost": the same job again, not the cache
+  await db()("update acs_jobs set status = 'done', finished_at = now() where id = $1", [id1]);
+  assert.equal((await claim()).json.job.id, id2);
+  await db()("update acs_jobs set status = 'done', finished_at = now() where id = $1", [id2]);
+  assert.equal((await claim()).json.job, null);
+  // disabling the account (or removing the device) refuses the next ask at once
+  await us.updateUser(A.owner, { status: "disabled" }, [], "gh:admin");
+  try { assert.equal((await claim()).status, 401); }
+  finally { await us.updateUser(A.owner, { status: "active" }, [], "gh:admin"); }
+  assert.equal((await claim()).json.job, null);
+  assert.equal((await call("alice", "DELETE", `devices/${d.id}`)).status, 200);
+  assert.equal((await claim()).status, 401);
 });
 
 test("deleting the account removes its devices and jobs", async () => {

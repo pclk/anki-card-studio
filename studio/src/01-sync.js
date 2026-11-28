@@ -211,7 +211,9 @@ async function writeState(){
       const pr = projects.find(x => x.id === id);
       if (pr){ const nm = st.projectName || st.deck || 'Untitled', nc = (st.cards || []).length; if (pr.name !== nm || pr.cards !== nc) relabel = true; pr.name = nm; pr.updated = Date.now(); pr.cards = nc; }
       if (sync.kept){ sync.kept = false; await Store.dropPending(id, sync.keptJson); }   // unless another tab kept newer edits meanwhile
-      await saveIndex(); saveErrShown = false; retryDelay = 5000;
+      // the index only for a new name or card count (or now and then, for "last updated"): not one more request per save
+      if (relabel || Date.now() - indexSaved > 5 * 60_000) await saveIndex();
+      saveErrShown = false; retryDelay = 5000;
       try { syncChannel && syncChannel.postMessage({pid: id, rev: st.rev, from: WINDOW_ID}); } catch {}
     } catch (e) { console.error(e); sync.dirty = true; sync.state = 'error'; retrySave();
       // the online version: keep the edits in this browser too, so closing the tab before the retry works loses nothing
@@ -222,8 +224,9 @@ async function writeState(){
   await saving;
   if (relabel) renderProjects();   // the sidebar only changes when a name or card count does (it costs ~10 ms per save on a phone otherwise)
 }
+let indexSaved = 0;
 async function saveIndex(){
-  const merged = await Store.putIndex(projects);
+  const merged = await Store.putIndex(projects); indexSaved = Date.now();
   if (Array.isArray(merged)){ const open = new Map(projects.map(p => [p.id, p.open])); projects = merged.map(p => ({...p, open: open.get(p.id)})); }
 }
 /** keep this window's edits in the browser for the account; another tab's kept edits are merged in and shown here */
@@ -235,7 +238,10 @@ async function keepHere(id, st){
     applyMerged(k.merged, {media}); sync.keptPrev = plain(snapshot());
   } else sync.keptPrev = plain(st);
 }
-const saveSoon = debounce(writeState, 500);
+/* every save uploads the whole project (big ones: ~1 MB even gzipped), so edits are gathered: 3 s after the last one,
+   at most 15 s after the first, and right away when the tab is hidden or closed */
+const saveSoon = debounce(() => { if (sync.dirty) writeState(); }, 3000, 15000);
+document.addEventListener('visibilitychange', () => { if (document.hidden && sync.dirty && !sync.paused) writeState(); });
 /* a failed save (offline, server hiccup) tries again by itself: after 5 s, doubling to 2 min, and as soon as the
    device is back online */
 let retryTimer = null, retryDelay = 5000;

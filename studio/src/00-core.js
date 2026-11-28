@@ -111,7 +111,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stripHtml = s => { const d = new DOMParser().parseFromString('', 'text/html').body; d.innerHTML = String(s ?? '').replace(/<img[^>]*>/gi, ' [image] ').replace(/<br\s*\/?>/gi, ' '); return (d.textContent || '').replace(/\s+/g, ' ').trim(); };
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+/** `max`: it runs at the latest this long after the first call, even while calls keep coming */
+const debounce = (fn, ms, max) => { let t, first = 0; return (...a) => { clearTimeout(t); const now = Date.now(); if (!first) first = now;
+  t = setTimeout(() => { first = 0; fn(...a); }, max ? Math.max(0, Math.min(ms, first + max - now)) : ms); }; };
 const extOf = n => (String(n).split('?')[0].match(/\.([a-z0-9]+)$/i) || [,''])[1].toLowerCase();
 const MIME = {png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',bmp:'image/bmp'};
 const safeName = n => (String(n).replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9_\-]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'image');

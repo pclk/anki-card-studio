@@ -2,7 +2,8 @@
 /**
  * Anki Card Studio - Mac bridge. Runs the prompts you send from the Studio ("▶ Run on Mac") with Claude Code or
  * Codex on this Mac, using your own subscription, and sends the finished anki_bundle.json / anki_revision.json back.
- * The Studio can't start programs on your Mac, so this connects out to it and asks for work every few seconds.
+ * The Studio can't start programs on your Mac, so this connects out to it and asks for work every few seconds
+ * (less often while it has been idle for a while: at most every 30 s).
  *
  *   pbpaste | node acs-bridge.mjs setup --server https://your-studio.vercel.app   the device token from Settings → Mac bridge
  *   node acs-bridge.mjs install        run in the background: starts at login, restarts if it stops (a macOS LaunchAgent)
@@ -43,7 +44,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '4';
+export const VERSION = '5';
 const HOME = process.env.ACS_BRIDGE_HOME || path.join(os.homedir(), '.acs-bridge');
 const CONFIG = path.join(HOME, 'config.json');
 const CHUNK = 3 * 1024 * 1024;
@@ -398,7 +399,11 @@ export async function serve(cfg, { once = false, log = console.log } = {}) {
     catch (e) { if (e.fatal || e.status || once) throw e; if (!tries) log(`  (can't reach the Studio yet: ${e.message} - retrying)`); await new Promise((res) => setTimeout(res, Math.min(60_000, 2000 * 2 ** tries))); }
   }
   log(`Connected to ${api.base} as ${me.login} (device "${me.device}"), running ${agents.join(' + ')}. Waiting for jobs…`);
-  let wait = Number(process.env.ACS_BRIDGE_POLL_MS) || 5000, quiet = 0;
+  // every 5 s right after starting or a job; a Mac left idle asks every 15 s after 10 minutes, every 30 s after 30
+  // (each ask is a serverless call: polling flat out all day was most of the Studio's hosting use)
+  const base = Number(process.env.ACS_BRIDGE_POLL_MS) || 5000;
+  let quiet = 0, active = Date.now();
+  const idleWait = () => { const idle = Date.now() - active; return base * (idle > 30 * 60_000 ? 6 : idle > 10 * 60_000 ? 3 : 1); };
   for (;;) {
     let job = null;
     try { job = (await api.claim(agents)).job; quiet = 0; }
@@ -409,10 +414,11 @@ export async function serve(cfg, { once = false, log = console.log } = {}) {
       pruneCache();
       log(r.ok ? `✓ done - the Studio imports it` : `✗ ${r.cancelled ? 'cancelled' : r.error || 'failed'}${r.dir && !r.ok ? ` (files kept in ${r.dir})` : ''}`);
       if (once) return r;
+      active = Date.now();
       continue;
     }
     if (once) return null;
-    await new Promise((res) => setTimeout(res, wait * 2 ** quiet));
+    await new Promise((res) => setTimeout(res, quiet ? base * 2 ** quiet : idleWait()));
   }
 }
 

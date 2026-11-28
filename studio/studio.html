@@ -2242,7 +2242,8 @@ if (isMain) {
 /**
  * Anki Card Studio - Mac bridge. Runs the prompts you send from the Studio ("▶ Run on Mac") with Claude Code or
  * Codex on this Mac, using your own subscription, and sends the finished anki_bundle.json / anki_revision.json back.
- * The Studio can't start programs on your Mac, so this connects out to it and asks for work every few seconds.
+ * The Studio can't start programs on your Mac, so this connects out to it and asks for work every few seconds
+ * (less often while it has been idle for a while: at most every 30 s).
  *
  *   pbpaste | node acs-bridge.mjs setup --server https://your-studio.vercel.app   the device token from Settings → Mac bridge
  *   node acs-bridge.mjs install        run in the background: starts at login, restarts if it stops (a macOS LaunchAgent)
@@ -2283,7 +2284,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
-export const VERSION = '4';
+export const VERSION = '5';
 const HOME = process.env.ACS_BRIDGE_HOME || path.join(os.homedir(), '.acs-bridge');
 const CONFIG = path.join(HOME, 'config.json');
 const CHUNK = 3 * 1024 * 1024;
@@ -2638,7 +2639,11 @@ export async function serve(cfg, { once = false, log = console.log } = {}) {
     catch (e) { if (e.fatal || e.status || once) throw e; if (!tries) log(`  (can't reach the Studio yet: ${e.message} - retrying)`); await new Promise((res) => setTimeout(res, Math.min(60_000, 2000 * 2 ** tries))); }
   }
   log(`Connected to ${api.base} as ${me.login} (device "${me.device}"), running ${agents.join(' + ')}. Waiting for jobs…`);
-  let wait = Number(process.env.ACS_BRIDGE_POLL_MS) || 5000, quiet = 0;
+  // every 5 s right after starting or a job; a Mac left idle asks every 15 s after 10 minutes, every 30 s after 30
+  // (each ask is a serverless call: polling flat out all day was most of the Studio's hosting use)
+  const base = Number(process.env.ACS_BRIDGE_POLL_MS) || 5000;
+  let quiet = 0, active = Date.now();
+  const idleWait = () => { const idle = Date.now() - active; return base * (idle > 30 * 60_000 ? 6 : idle > 10 * 60_000 ? 3 : 1); };
   for (;;) {
     let job = null;
     try { job = (await api.claim(agents)).job; quiet = 0; }
@@ -2649,10 +2654,11 @@ export async function serve(cfg, { once = false, log = console.log } = {}) {
       pruneCache();
       log(r.ok ? `✓ done - the Studio imports it` : `✗ ${r.cancelled ? 'cancelled' : r.error || 'failed'}${r.dir && !r.ok ? ` (files kept in ${r.dir})` : ''}`);
       if (once) return r;
+      active = Date.now();
       continue;
     }
     if (once) return null;
-    await new Promise((res) => setTimeout(res, wait * 2 ** quiet));
+    await new Promise((res) => setTimeout(res, quiet ? base * 2 ** quiet : idleWait()));
   }
 }
 
@@ -5415,7 +5421,9 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const stripHtml = s => { const d = new DOMParser().parseFromString('', 'text/html').body; d.innerHTML = String(s ?? '').replace(/<img[^>]*>/gi, ' [image] ').replace(/<br\s*\/?>/gi, ' '); return (d.textContent || '').replace(/\s+/g, ' ').trim(); };
-const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+/** `max`: it runs at the latest this long after the first call, even while calls keep coming */
+const debounce = (fn, ms, max) => { let t, first = 0; return (...a) => { clearTimeout(t); const now = Date.now(); if (!first) first = now;
+  t = setTimeout(() => { first = 0; fn(...a); }, max ? Math.max(0, Math.min(ms, first + max - now)) : ms); }; };
 const extOf = n => (String(n).split('?')[0].match(/\.([a-z0-9]+)$/i) || [,''])[1].toLowerCase();
 const MIME = {png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',svg:'image/svg+xml',bmp:'image/bmp'};
 const safeName = n => (String(n).replace(/\.[a-z0-9]+$/i, '').replace(/[^A-Za-z0-9_\-]+/g, '_').replace(/^_+|_+$/g, '').toLowerCase() || 'image');
@@ -6081,7 +6089,9 @@ async function writeState(){
       const pr = projects.find(x => x.id === id);
       if (pr){ const nm = st.projectName || st.deck || 'Untitled', nc = (st.cards || []).length; if (pr.name !== nm || pr.cards !== nc) relabel = true; pr.name = nm; pr.updated = Date.now(); pr.cards = nc; }
       if (sync.kept){ sync.kept = false; await Store.dropPending(id, sync.keptJson); }   // unless another tab kept newer edits meanwhile
-      await saveIndex(); saveErrShown = false; retryDelay = 5000;
+      // the index only for a new name or card count (or now and then, for "last updated"): not one more request per save
+      if (relabel || Date.now() - indexSaved > 5 * 60_000) await saveIndex();
+      saveErrShown = false; retryDelay = 5000;
       try { syncChannel && syncChannel.postMessage({pid: id, rev: st.rev, from: WINDOW_ID}); } catch {}
     } catch (e) { console.error(e); sync.dirty = true; sync.state = 'error'; retrySave();
       // the online version: keep the edits in this browser too, so closing the tab before the retry works loses nothing
@@ -6092,8 +6102,9 @@ async function writeState(){
   await saving;
   if (relabel) renderProjects();   // the sidebar only changes when a name or card count does (it costs ~10 ms per save on a phone otherwise)
 }
+let indexSaved = 0;
 async function saveIndex(){
-  const merged = await Store.putIndex(projects);
+  const merged = await Store.putIndex(projects); indexSaved = Date.now();
   if (Array.isArray(merged)){ const open = new Map(projects.map(p => [p.id, p.open])); projects = merged.map(p => ({...p, open: open.get(p.id)})); }
 }
 /** keep this window's edits in the browser for the account; another tab's kept edits are merged in and shown here */
@@ -6105,7 +6116,10 @@ async function keepHere(id, st){
     applyMerged(k.merged, {media}); sync.keptPrev = plain(snapshot());
   } else sync.keptPrev = plain(st);
 }
-const saveSoon = debounce(writeState, 500);
+/* every save uploads the whole project (big ones: ~1 MB even gzipped), so edits are gathered: 3 s after the last one,
+   at most 15 s after the first, and right away when the tab is hidden or closed */
+const saveSoon = debounce(() => { if (sync.dirty) writeState(); }, 3000, 15000);
+document.addEventListener('visibilitychange', () => { if (document.hidden && sync.dirty && !sync.paused) writeState(); });
 /* a failed save (offline, server hiccup) tries again by itself: after 5 s, doubling to 2 min, and as soon as the
    device is back online */
 let retryTimer = null, retryDelay = 5000;

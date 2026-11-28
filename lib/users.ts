@@ -11,6 +11,7 @@
 import { db, ensureSchema, transaction } from "./db";
 import { HttpError, ID_RE } from "./store";
 import type { User } from "./user";
+import { wakeBridges } from "./bridge-cache";
 
 export type UserRow = {
   owner: string; login: string; name: string | null; image: string | null;
@@ -136,6 +137,7 @@ export async function updateUser(owner: string, patch: { role?: string; status?:
   }
   if (sets.length) await db()(`update acs_users set ${sets.join(", ")} where owner = $1`, args);
   forgetUser(owner);
+  await wakeBridges(owner);   // a disabled or signed-out account's Mac is refused on its next ask, not after the cache's minutes
   return (await getUserRow(owner, true))!;
 }
 
@@ -149,6 +151,7 @@ async function wipeUserInner(owner: string, forget: boolean): Promise<void> {
   for (const t of ["acs_jobs", "acs_devices", "acs_push"]) await db()(`delete from ${t} where owner = $1`, [owner]);
   if (forget) await db()("delete from acs_users where owner = $1", [owner]);
   forgetUser(owner);
+  await wakeBridges(owner);
 }
 
 /* ------------------------------------------------------------------ admin: one account's data */

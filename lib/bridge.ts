@@ -23,6 +23,7 @@ import { HttpError } from "./store";
 import { allowedLogins, adminLogins } from "./allow";
 import { applyRegistry, getUserRow } from "./users";
 import { notify } from "./push";
+import { cachedSeen, wakeBridges } from "./bridge-cache";
 import type { User } from "./user";
 
 export const TOKEN_PREFIX = "acsd_";
@@ -82,7 +83,12 @@ export type DeviceRow = { id: string; owner: string; name: string; hint: string;
 export async function listDevices(owner: string) {
   await ensureSchema();
   const rows = await db()<DeviceRow>("select id, owner, name, hint, created, last_seen, last_info, revoked_at from acs_devices where owner = $1 and revoked_at is null order by created", [owner]);
-  return rows.map((r) => ({ id: r.id, name: r.name, hint: r.hint, created: r.created, lastSeen: r.last_seen, info: r.last_info ? safeJson(r.last_info) : null }));
+  // an idle bridge's asks are answered from the cache, which keeps its own "last seen" (bridge-cache.ts)
+  return Promise.all(rows.map(async (r) => {
+    const stored = r.last_seen ? Date.parse(r.last_seen) : 0, cached = (await cachedSeen(r.id)) || 0;
+    const lastSeen = cached > stored ? new Date(cached).toISOString() : r.last_seen;
+    return { id: r.id, name: r.name, hint: r.hint, created: r.created, lastSeen, info: r.last_info ? safeJson(r.last_info) : null };
+  }));
 }
 
 /** a new device: returns its token, which is shown once and never stored */
@@ -101,6 +107,7 @@ export async function revokeDevice(owner: string, id: string): Promise<void> {
   await ensureSchema();
   const r = await db()<{ id: string }>("update acs_devices set revoked_at = now() where owner = $1 and id = $2 and revoked_at is null returning id", [owner, id]);
   if (!r.length) throw new HttpError(404, "no such device");
+  await wakeBridges(owner);   // its cached "nothing to do" answers end now
   // its running jobs stop: nothing it sends is accepted any more
   await db()("update acs_jobs set status = 'failed', error = 'the device was removed', finished_at = now() where owner = $1 and device = $2 and status = 'running'", [owner, id]);
 }
@@ -229,6 +236,7 @@ export async function queueJob(owner: string, id: string) {
   const missing = (safeJson(j.files) as FileDecl[]).filter((f) => !have.has(f.name)).map((f) => f.name);
   if (missing.length) throw new HttpError(409, `files not sent yet: ${missing.join(", ")}`);
   await db()("update acs_jobs set status = 'queued' where id = $1", [id]);
+  await wakeBridges(owner);
   return view(await getJob(owner, id));
 }
 
@@ -265,18 +273,22 @@ export async function hello(user: User, info: unknown) {
   return { ok: true, device: d?.name, login: user.login };
 }
 
+const tidied = new Map<string, number>();
 /** the oldest queued job of this account (atomically: the account lock is held), or null */
 export async function claimJob(user: User, agents: unknown) {
   await ensureSchema();
-  await tidy(user.owner);
+  // the bridge asks every few seconds, nearly always for nothing: tidying once a minute is plenty (the Studio's
+  // job list tidies too), and keeps an empty ask to a few queries
+  if (Date.now() - (tidied.get(user.owner) || 0) > 60_000) { tidied.set(user.owner, Date.now()); await tidy(user.owner); }
   const can = (Array.isArray(agents) ? agents.map(String) : ["claude"]).filter((a) => AGENTS.has(a));
   if (!can.length) return null;
   // a job this device took but never reported on: the answer to its claim was lost (a timeout, a dropped connection),
-  // so the bridge asks again - give it the same job instead of leaving it "running" on a Mac that doesn't know
-  const [lost] = await db()<JobRow>(`select * from acs_jobs where owner = $1 and device = $2 and status = 'running' and events = 0 order by claimed_at limit 1`, [user.owner, user.device]);
-  if (lost) return view(lost);
-  const [j] = await db()<JobRow>(`select * from acs_jobs where owner = $1 and status = 'queued' and agent = any($2::text[]) order by created limit 1`, [user.owner, can]);
+  // so the bridge asks again - give it the same job instead of leaving it "running" on a Mac that doesn't know.
+  // Otherwise the oldest queued one. Both in one query.
+  const [j] = await db()<JobRow>(`select * from acs_jobs where owner = $1 and ((device = $2 and status = 'running' and events = 0)
+    or (status = 'queued' and agent = any($3::text[]))) order by status = 'running' desc, case when status = 'running' then claimed_at end, created limit 1`, [user.owner, user.device, can]);
   if (!j) return null;
+  if (j.status === "running") return view(j);
   await db()("update acs_jobs set status = 'running', device = $2, claimed_at = now(), heartbeat_at = now() where id = $1 and status = 'queued'", [j.id, user.device]);
   return view(await getJob(user.owner, j.id));
 }
