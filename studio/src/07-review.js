@@ -300,8 +300,8 @@ function renderOrderControls(){
 $('#orderSel').onchange = e => { S.order = e.target.value; save(); renderReview(); };
 $('#deckFilter').onchange = e => { S.deckFilter = e.target.value; renderReview(); };
 function cardTitle(c){ return stripHtml(c.type === 'cloze' ? c.text.replace(/\{\{c\d+::([\s\S]*?)(::[\s\S]*?)?\}\}/g, '[$1]') : c.front) || '(empty)'; }
-const listRow = c => `<div class="ci ${c.id === S.curId ? 'cur' : ''} ${c.status}" data-id="${esc(c.id)}">
-    <span class="dot ${c.status}"></span><div style="min-width:0"><div class="id">${esc(c.id)} · ${c.type}${S.order === 'mixed' && typeof c.ord === 'number' ? ' · #' + (Math.round(c.ord % 100000) + 1) : ''}${c.edited ? ' · <span style="color:#8250df">edited</span>' : ''}${c.recheck ? ' · <span style="color:var(--warn)">re-check</span>' : ''}${cardMissing(c) ? ' · <span style="color:var(--warn)">img?</span>' : ''}</div><div class="t">${esc(cardTitle(c))}</div></div><span class="tm ${c.id === S.curId ? 'live' : ''}" data-tm="${esc(c.id)}">${fmtTime(c.time)}</span></div>`;
+const listRow = c => `<div class="ci ${c.id === S.curId ? 'cur' : ''} ${c.status}" data-id="${esc(c.id)}" role="option" tabindex="0" aria-selected="${c.id === S.curId}">
+    <span class="dot ${c.status}"></span><div style="min-width:0"><div class="id">${esc(c.id)} · ${c.type}${S.order === 'mixed' && typeof c.ord === 'number' ? ' · #' + (Math.round(c.ord % 100000) + 1) : ''}${c.edited ? ' · <span style="color:var(--rev)">edited</span>' : ''}${c.recheck ? ' · <span style="color:var(--warn)">re-check</span>' : ''}${cardMissing(c) ? ' · <span style="color:var(--warn)">img?</span>' : ''}</div><div class="t">${esc(cardTitle(c))}</div></div><span class="tm ${c.id === S.curId ? 'live' : ''}" data-tm="${esc(c.id)}">${fmtTime(c.time)}</span></div>`;
 /* the card list is rebuilt only when the cards shown (or their order) change; otherwise only rows that differ are
    replaced, so moving or swiping touches 2-3 rows instead of rebuilding ~1000 */
 let listState = {key: null, rows: new Map(), sigs: new Map()};
@@ -310,7 +310,7 @@ const rowSig = c => [c.id === S.curId, c.status, c.type, fmtTime(c.time), !!c.ed
 function renderList(){
   const list = filtered(), box = $('#cardItems');
   const key = curProject + '|' + list.map(c => c.id).join('|');
-  if (!list.length){ box.innerHTML = '<div class="muted small" style="padding:8px">No cards match.</div>'; listState = {key: null, rows: new Map(), sigs: new Map()}; }
+  if (!list.length){ box.innerHTML = `<div class="muted small" style="padding:8px">No cards match.${S.q || S.filter !== 'all' || S.deckFilter ? ' <button class="btn sm" id="btnClearFilters" style="margin-top:6px">Clear filters</button>' : ''}</div>`; listState = {key: null, rows: new Map(), sigs: new Map()}; }
   else if (key !== listState.key || box.children.length !== list.length){
     const rows = new Map(list.map(c => [c.id, listRow(c)]));
     box.innerHTML = [...rows.values()].join('');
@@ -332,18 +332,45 @@ function renderList(){
   const timed = S.cards.filter(c => (c.time || 0) >= 2 && c.status !== 'new');
   const avg = timed.length ? timed.reduce((a, c) => a + c.time, 0) / timed.length : 0;
   const left = cnt('new');
-  $('#progText').innerHTML = `${cnt('ok')} approved · ${cnt('change')} change · ${cnt('drop')} excluded · ${left} left<br>⏱ ${fmtTime(total, true)} spent`
-    + (avg ? ` · avg <b>${fmtTime(avg, true)}</b>/card · ~<b>${fmtTime(avg * left, true)}</b> to go` : '');
+  // each part stays on one line; the parts wrap between them
+  $('#progText').innerHTML = `<span>${cnt('ok')} approved ·</span> <span>${cnt('change')} change ·</span> <span>${cnt('drop')} excluded ·</span> <span>${left} left</span><br><span>⏱ ${fmtTime(total, true)} spent</span>`
+    + (avg ? ` <span>· avg <b>${fmtTime(avg, true)}</b>/card</span> <span>· ~<b>${fmtTime(avg * left, true)}</b> to go</span>` : '');
+  syncVerdicts(list);
   if (centerNext){ centerNext = false; centerCurrent(); }
+}
+/** the verdict buttons act on the card shown, so they only work while that card is in the list (a search with no
+    results must not approve the card that was open before it) */
+function curShown(list = filtered()){ return !!S.curId && list.some(c => c.id === S.curId); }
+function syncVerdicts(list){
+  const on = curShown(list), pos = list.findIndex(x => x.id === S.curId);
+  $('#curLabel').textContent = on ? `Card ${pos + 1} of ${list.length}` : list.length ? `Not in this view (${list.length} shown)` : 'No cards match';
+  $('#curLabel').title = S.curId || '';
+  $('#hudPos').textContent = `${on ? pos + 1 : '–'} / ${list.length}`;
+  ['#stOk', '#stChange', '#stDrop', '#stReset'].forEach(q => { $(q).disabled = !on; });
+  $('#reviewUI').classList.toggle('no-match', !on);
+}
+/** after the filter or search changes: if the open card is no longer listed, open the first one that is */
+function reconcileSelection(){
+  const list = filtered();
+  if (list.length && !curShown(list)) select(list[0].id); else renderList();
 }
 let centerNext = true;
 function centerCurrent(){
   const box = $('#cardItems'), el = $('#cardItems .ci.cur'); if (!box || !el) return;
   box.scrollTop = el.offsetTop - box.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
 }
-$('#cardItems').addEventListener('click', e => { const it = e.target.closest('.ci'); if (it){ select(it.dataset.id); } });
-$('#filter').onchange = e => { S.filter = e.target.value; renderList(); };
-$('#search').oninput = debounce(e => { S.q = e.target.value; renderList(); }, 120);
+$('#cardItems').addEventListener('click', e => {
+  if (e.target.closest('#btnClearFilters')){ S.q = ''; $('#search').value = ''; S.filter = 'all'; $('#filter').value = 'all'; S.deckFilter = ''; renderReview(); return; }
+  const it = e.target.closest('.ci'); if (it){ select(it.dataset.id); }
+});
+// the list from the keyboard: Enter / Space opens a card, ↑ ↓ move between rows (focus stays in the list)
+$('#cardItems').addEventListener('keydown', e => {
+  const it = e.target.closest('.ci'); if (!it || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); select(it.dataset.id); $(`#cardItems .ci[data-id="${CSS.escape(it.dataset.id)}"]`)?.focus(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); e.stopPropagation(); (e.key === 'ArrowDown' ? it.nextElementSibling : it.previousElementSibling)?.focus(); }
+});
+$('#filter').onchange = e => { S.filter = e.target.value; reconcileSelection(); };
+$('#search').oninput = debounce(e => { S.q = e.target.value; reconcileSelection(); }, 120);
 // moving to a card isn't a change to upload; the position is remembered in this browser
 function select(id){ S.curId = id; side = 'back'; clozeN = 1; centerNext = true; renderReview(); try { localStorage.setItem('acs-cur:' + curProject, id); } catch {} }
 function move(delta){
@@ -369,15 +396,13 @@ function renderReview(){
   const c = curCard();
   renderOrderControls();
   renderList();
-  const list = filtered(), pos = list.findIndex(x => x.id === c.id);
-  $('#curLabel').textContent = `${c.id}  (${pos >= 0 ? pos + 1 : '–'} / ${list.length})`;
-  $('#hudPos').textContent = `${pos >= 0 ? pos + 1 : '–'} / ${list.length}`;
   { const stt = c.recheck ? '⟳ Re-check' : {ok: '✓ Approved', drop: '✕ Excluded', change: '✎ Change'}[c.status] || ''; $('#hudStatus').textContent = stt; $('#hudStatus').className = stt ? 's-' + (c.recheck ? 'change' : c.status) : ''; }
   $('#curTimer').textContent = '⏱ ' + fmtTime(c.time, true);
   $('#curBadges').innerHTML = badgesHTML(c);
   $('#edType').value = c.type;
   $('#stOk').classList.toggle('on', c.status === 'ok'); $('#stChange').classList.toggle('on', c.status === 'change'); $('#stDrop').classList.toggle('on', c.status === 'drop');
   if (document.activeElement !== $('#edFeedback')) $('#edFeedback').value = c.feedback || '';
+  syncFeedbackBox(c);
   syncMobileBar();
   $('#prevWrap').hidden = !c.prev;
   if (c.prev){
@@ -610,9 +635,15 @@ function badgesHTML(c){
     + (c.edited ? '<span class="pill edited" title="You edited this card\'s fields directly">field-edited</span>' : '');
 }
 function renderReviewSoft(){ const c = curCard(); renderList(); updateTabCounts(); $('#stOk').classList.toggle('on', c.status === 'ok'); $('#stChange').classList.toggle('on', c.status === 'change'); $('#stDrop').classList.toggle('on', c.status === 'drop');
-  $('#curBadges').innerHTML = badgesHTML(c); }
+  $('#curBadges').innerHTML = badgesHTML(c); syncFeedbackBox(c); }
+/** "What should the AI change?" takes room only once a change is requested (W / Request change) or written */
+function syncFeedbackBox(c){
+  const ta = $('#edFeedback');
+  $('#fbWrap').hidden = !(c && (c.status === 'change' || (c.feedback || '').trim() || document.activeElement === ta));
+}
 function setStatus(st){
   const c = curCard(); if (!c) return;
+  if (!curShown()) return toast('No card in this view - clear the search or filter first');
   setCardStatus(c, (c.status === st && st !== 'ok' && !c.recheck) ? 'new' : st);
   save();
   if (st === 'change' && c.status === 'change'){ renderReviewSoft(); $('#edFeedback').focus(); return; }
@@ -620,7 +651,7 @@ function setStatus(st){
   renderReview();
 }
 $('#stOk').onclick = () => setStatus('ok'); $('#stChange').onclick = () => setStatus('change'); $('#stDrop').onclick = () => setStatus('drop');
-$('#stReset').onclick = () => { const c = curCard(); setCardStatus(c, 'new'); save(); renderReview(); };
+$('#stReset').onclick = () => { const c = curCard(); if (!c || !curShown()) return; setCardStatus(c, 'new'); save(); renderReview(); };
 $('#btnPrev').onclick = () => move(-1); $('#btnNext').onclick = () => move(1);
 $('#btnAddCard').onclick = () => {
   const c = curCard(); const id = nextId();

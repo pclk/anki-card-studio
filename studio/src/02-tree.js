@@ -54,7 +54,7 @@ function renderTree(){
     }
   }
   const count = n => deckCounts.get(nodeDeckOf(n)) || 0;
-  const row = (cls, depth, tw, name, ct, data, togKey) => `<div class="tn ${cls}" ${data} style="padding-left:${6 + depth * 14}px"><span class="tw${togKey ? ' tog' : ''}" ${togKey ? `data-tog="${esc(togKey)}" title="Expand / collapse"` : ''}>${tw}</span><span class="nm" title="${esc(name)}">${mark(name)}</span><span class="ct">${ct}</span></div>`;
+  const row = (cls, depth, tw, name, ct, data, togKey) => `<div class="tn ${cls}" ${data} role="treeitem" tabindex="0" aria-level="${depth + 1}" aria-selected="${/\btsel\b/.test(cls)}"${togKey ? ` aria-expanded="${tw === '▾'}"` : ''} style="padding-left:${6 + depth * 14}px"><span class="tw${togKey ? ' tog' : ''}" ${togKey ? `data-tog="${esc(togKey)}" title="Expand / collapse"` : ''}>${tw}</span><span class="nm" title="${esc(name)}">${mark(name)}</span><span class="ct">${ct}</span></div>`;
   // with a filter: show matches and the path to them, everything expanded
   const anyHit = (list, kidsOf, n) => hit(n.name) || kidsOf(n.id).some(k => anyHit(list, kidsOf, k));
   // the same drawing for every project: the open one counts cards live, the others show their saved sub-deck tree
@@ -99,6 +99,16 @@ async function setScope(id){
   const active = ($('#tabs button.active') || {dataset: {}}).dataset.tab || 'prompt'; showTab(active); buildPrompt();
 }
 $('#treeFilter').addEventListener('input', () => renderTree());
+// the tree from the keyboard: Enter / Space selects, → / ← open and close, ↑ ↓ move between rows
+const tnKey = t => t.dataset.node ? 'n:' + t.dataset.node : t.dataset.pnode ? 'q:' + t.dataset.pnode : 'p:' + t.dataset.proj;
+const focusTn = k => { const t = [...$$('#tree .tn')].find(x => tnKey(x) === k); if (t) t.focus(); };
+$('#tree').addEventListener('keydown', e => {
+  const t = e.target.closest('.tn'); if (!t || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = tnKey(t), tog = t.querySelector('[data-tog]');
+  if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); t.click(); setTimeout(() => focusTn(k), 0); }
+  else if ((e.key === 'ArrowRight' && t.getAttribute('aria-expanded') === 'false') || (e.key === 'ArrowLeft' && t.getAttribute('aria-expanded') === 'true')){ e.preventDefault(); tog.click(); focusTn(k); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); (e.key === 'ArrowDown' ? t.nextElementSibling : t.previousElementSibling)?.focus(); }
+});
 $('#treeFilter').addEventListener('keydown', e => { if (e.key === 'Escape'){ e.target.value = ''; renderTree(); } });
 $('#tree').addEventListener('click', async e => {
   const tog = e.target.closest('[data-tog]');

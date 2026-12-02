@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
-// Prompt Copy defaults to hidden, including without a Mac. Manual transfer reveals it and persists the preference.
+// Prompt Copy is hidden by default while a Mac is paired (▶ Run on Mac replaces it); with no Mac it always shows.
+// Manual transfer reveals it and persists the preference.
 const headers={origin:'http://127.0.0.1:3098'};
 const COPY=['#btnCopyPrompt'], BATCH=['#btnCopyNext','#batchOut .optPromptFile','#qList [data-q=copy]'];
 
@@ -30,28 +31,31 @@ const setShowCopy=async(page:Page,on:boolean)=>{
  await page.locator('#setClose').click();
 };
 
-test('Copy buttons: hidden by default with or without a Mac; Manual transfer and Settings reveal them',async({page,request},info)=>{
+test('Copy buttons: shown without a Mac, hidden by default with one; Manual transfer and Settings reveal them',async({page,request},info)=>{
  test.skip(info.project.name!=='desktop','one browser is enough');
  const pid=await open(page,request,'cpy');
  let dev:{id:string}|null=null;
  try {
-  // No Mac: Manual transfer is the visible fallback and saves the reveal preference.
+  // No Mac: Copy is how a prompt gets sent, so it shows even with the setting off; Manual transfer isn't needed
   expect(await page.evaluate(()=>(window as any).eval('SET.showCopy'))).toBe(false);
-  for (const q of COPY) await expect(page.locator(q)).toBeHidden();
+  for (const q of COPY) await expect(page.locator(q)).toBeVisible();
   await expect(page.locator('#runPrompt')).toBeHidden();
-  await page.locator('#singleOut .manualTransfer').click();
-  for (const q of COPY) await expect(page.locator(q)).toBeVisible();
-  await expect.poll(()=>page.evaluate(()=>fetch('/api/settings',{cache:'no-store'}).then(r=>r.json()).then(j=>j.showCopy))).toBe(true);
-  await page.reload();
-  await page.waitForFunction('Store.on && Store.hosted && curProject && !sync.dirty');
-  await page.locator('#tabs button[data-tab=prompt]').click();
-  for (const q of COPY) await expect(page.locator(q)).toBeVisible();
-  await setShowCopy(page,false);
+  await expect(page.locator('#singleOut .manualTransfer')).toBeHidden();
 
   // a Mac is paired: Copy goes, ▶ Run on Mac is the main button
   dev=await (await request.post('/api/devices',{headers,data:{name:'copy test'}})).json();
   await page.evaluate(()=>(window as any).eval('loadDevices()'));
   await expect(page.locator('#runPrompt')).toBeVisible();
+  for (const q of COPY) await expect(page.locator(q)).toBeHidden();
+  // Manual transfer brings them back and saves the preference
+  await page.locator('#singleOut .manualTransfer').click();
+  for (const q of COPY) await expect(page.locator(q)).toBeVisible();
+  await expect.poll(()=>page.evaluate(()=>fetch('/api/settings',{cache:'no-store'}).then(r=>r.json()).then(j=>j.showCopy))).toBe(true);
+  await page.reload();
+  await page.waitForFunction('Store.on && Store.hosted && curProject && !sync.dirty && BR.devices && BR.devices.length');
+  await page.locator('#tabs button[data-tab=prompt]').click();
+  for (const q of COPY) await expect(page.locator(q)).toBeVisible();
+  await setShowCopy(page,false);
   for (const q of COPY) await expect(page.locator(q)).toBeHidden();
   await expect(page.locator('#singleOut .optPromptFile')).toBeHidden();
   await expect(page.locator('#runPrompt')).toHaveClass(/\bprimary\b/);

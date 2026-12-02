@@ -181,6 +181,8 @@ async function loadAskResult(j){
 function renderAsk(){
   if (!$('#askList')) return;
   $('#askRun').hidden = !bridgeReady();
+  // the offline Studio has no Mac bridge (and no setting for it): lead with what works there
+  if (!Store.hosted) $('#askHow').innerHTML = 'Use <i>Copy for a chat</i>: it copies the prompt and downloads the project files to attach. (<b>▶ Run on Mac</b> is in the online version.)';
   renderAskInfo();
   const jobs = askJobs();
   $('#askList').innerHTML = jobs.length ? jobs.map(j => {

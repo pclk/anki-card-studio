@@ -58,6 +58,8 @@ function irRender(){
     return;
   }
   const st = mediaState(n), m = S.media[n] || {}, cards = uses.get(n) || [], v = imgVerdict(n);
+  // an image that isn't there can be marked broken, never approved
+  $('#irOk').disabled = st !== 'ok'; $('#irOk').title = st === 'ok' ? '' : 'This image is not loaded - provide it first, or mark it broken';
   $('#irImg').innerHTML = st === 'ok' ? `<img src="${mediaURL(n)}" alt="${esc(n)}">` : `<img src="${MISSING_SVG(n, st)}" alt="">`;
   const cap = imgCaption(n, cards[0]);
   $('#irSide').innerHTML = `<div class="row" style="gap:6px;flex-wrap:wrap"><code style="word-break:break-all">${esc(n)}</code>
@@ -72,6 +74,7 @@ function irRender(){
 function irGo(d){ IR.i = Math.max(0, Math.min(IR.list.length - 1, IR.i + d)); irRender(); }
 function irDecide(v){
   const n = IR.list[IR.i]; if (!n) return;
+  if (v === 'ok' && mediaState(n) !== 'ok') return toast('This image is not loaded - provide it first, or mark it broken');
   setImgVerdict(n, v, $('#irNote').value.trim());
   const f = $('#irFilter').value;
   // in a filtered view the decided image leaves the list; otherwise move on to the next one

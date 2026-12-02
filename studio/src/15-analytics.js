@@ -1,4 +1,5 @@
 /* ====================================================================== ANALYTICS */
+let exporting = false;   // an .apkg is being built (Export keeps its button disabled until it is done)
 const anaCountSoon = debounce(() => {
   const C = ck(), cs = J(C), live = S.cards.filter(c => c.status !== 'drop');
   const n = live.filter(c => checksOf(c, C, cs).some(x => x.level === 'E')).length;
@@ -104,6 +105,7 @@ function renderExport(){
   if (un && ($('input[name=exWhich]:checked') || {}).value === 'ok') w.push(`<div class="note warn">${un} card(s) are unreviewed and will be skipped.</div>`);
   if (missing.size) w.push(`<div class="note bad">${missing.size} image(s) still missing: ${esc([...missing].slice(0, 6).join(', '))}${missing.size > 6 ? '…' : ''}</div>`);
   $('#exWarn').innerHTML = w.join('');
+  if (!exporting){ $('#btnExport').disabled = !cards.length; $('#btnExport').title = cards.length ? '' : 'No cards to export with the current selection'; }
   $('#exOrderWrap').hidden = !hasOrder();
   const decks = [...new Set(cards.map(cardDeck))];
   $('#exDecks').innerHTML = decks.length > 1 ? `Sub-decks (${decks.length}): ` + decks.map(d => `<code>${esc(d)}</code> ${cards.filter(c => cardDeck(c) === d).length}`).join(' · ') : '';
@@ -228,12 +230,12 @@ async function exportApkg(cards, deckName, progress = () => {}, share = false){
 $('#btnExport').onclick = async () => {
   const cards = exportCards(); if (!cards.length) return toast('No cards to export with the current selection');
   const deckName = ($('#exDeck').value || S.deck || 'AI Generated Deck').trim();
-  $('#btnExport').disabled = true; $('#exResult').innerHTML = '<div class="note">Building…</div>';
+  $('#btnExport').disabled = true; exporting = true; $('#exResult').innerHTML = '<div class="note">Building…</div>';
   try {
     const r = await exportApkg(cards, deckName, t => { $('#exResult').innerHTML = `<div class="note">${esc(t)}</div>`; }, true);
     $('#exResult').innerHTML = `<div class="note ok">${r.shareFile ? 'Built' : 'Downloaded'} <b>${esc(r.fname)}</b> - ${r.notes} notes → ${r.cards} cards, ${r.media} images (${(r.blob.size / 1024).toFixed(0)} KB)${r.pics || r.passages ? `; source pictures on ${r.pics} card(s), quoted passages on ${r.passages}` : ''}.</div>`;
     if (r.shareFile) offerApkgShare($('#exResult .note'), r.shareFile);
   } catch (e) { console.error(e); $('#exResult').innerHTML = `<div class="note bad">Export failed: ${esc(e.message)}</div>`; }
-  $('#btnExport').disabled = false;
+  exporting = false; $('#btnExport').disabled = false;
 };
 

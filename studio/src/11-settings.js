@@ -19,7 +19,7 @@ function cleanBridgeOpts(agent, o){
   return out;
 }
 const DEFAULT_SETTINGS = {
-  version: 2,
+  version: 3,
   swipe: {dist: 25, angle: 50, effects: true},   // touch screens: % of card width, degrees off horizontal, stars
   showAnalytics: true,                             // the Analytics tab (Settings → Tabs)
   promptFile: false,                               // Copy saves big prompts as a file to attach (the helper reads blocks from it)
@@ -32,7 +32,7 @@ const DEFAULT_SETTINGS = {
   grFilter: {match: 'all', conds: []},             // its filter: [{key, deny, a: {arguments}}], allow all / any
   fixPresets: [],                                  // your own presets there: [{name, rules, task?, filter?}]
   keys: {exclude: ['q'], change: ['w'], approve: ['d'], reset: ['r'], next: ['Meta', 'ArrowRight'], prev: ['ArrowLeft'],
-         flip: ['Tab'], copy: ['c'], pane: ['e'], order: ['o'], image: ['i'], sidebar: ['\\']},
+         flip: [' '], copy: ['c'], pane: ['e'], order: ['o'], image: ['i'], sidebar: ['\\']},
   leader: [
     {key: 'w', text: '', then: 'focus'},
     {key: 'f', text: "I don't understand this card", then: 'next'},
@@ -51,6 +51,9 @@ function mergeSettings(j){
   if (j && j.keys) for (const k of Object.keys(out.keys)) if (Array.isArray(j.keys[k])) out.keys[k] = j.keys[k].map(String);
   // v2 swapped the defaults (Q exclude, D approve); move people who never changed the old defaults (Q approve, D exclude) over
   if (j && j.keys && !(j.version >= 2) && J(j.keys.approve) === J(['q']) && J(j.keys.exclude) === J(['d'])){ out.keys.approve = ['d']; out.keys.exclude = ['q']; }
+  // Tab moves keyboard focus and is never a review key (v3 moved flip from Tab to Space)
+  for (const k of Object.keys(out.keys)) out.keys[k] = out.keys[k].filter(x => x !== 'Tab');
+  if (!out.keys.flip.length) out.keys.flip = [' '];
   if (j && j.showAnalytics === false) out.showAnalytics = false;
   if (j && j.promptFile === true) out.promptFile = true;
   if (j && j.showCopy === true) out.showCopy = true;   // on only when chosen: settings saved before it existed hide them too
@@ -94,9 +97,12 @@ function applyTabs(){
   if (b){ b.hidden = !on; if (!on && b.classList.contains('active')) showTab('review'); }
   let i = 0; $$('#tabs button').forEach(x => { if (!x.hidden){ const n = x.querySelector('.n'); if (n) n.textContent = ++i; } });
 }
-/** Prompt transfer controls follow the saved preference, including before bridge setup.
+/** Prompt transfer controls: hidden only when a Mac is paired (▶ Run on Mac takes their place) and you haven't chosen
+    to show them; with no Mac, Copy is the way to send a prompt, so it is always shown.
     Manual transfer reveals them everywhere and persists the choice for the next visit. */
-function copyHidden(){ return !SET.showCopy; }
+// (BR is declared further down the bundle: reading it before then throws, which means no Mac is known yet)
+function macPaired(){ try { return !!Store.hosted && !!(BR.devices || []).length; } catch { return false; } }
+function copyHidden(){ return !SET.showCopy && macPaired(); }
 function revealManualTransfer(){ SET.showCopy = true; saveSettings(); }
 function applyCopyButtons(){
   const off = copyHidden();
@@ -130,6 +136,7 @@ $('#leaderMenu').addEventListener('click', e => { const r = e.target.closest('[d
 function runLeader(item){
   hideLeader();
   const c = curCard(); if (!c) return;
+  if (!curShown()) return toast('No card in this view - clear the search or filter first');
   if (item.text){ c.feedback = c.feedback && c.feedback.trim() && !c.feedback.includes(item.text) ? c.feedback.trim() + '\n' + item.text : (c.feedback && c.feedback.includes(item.text) ? c.feedback : item.text); }
   setCardStatus(c, 'change'); save();
   $('#edFeedback').value = c.feedback || '';
@@ -178,7 +185,9 @@ document.addEventListener('keydown', e => {
   if (keyMatches('sidebar', e.key) && !e.target.closest('input,textarea,select,[contenteditable]') && !e.metaKey && !e.ctrlKey){ e.preventDefault(); toggleSidebar(); return; }
   if (!reviewKeysLive()) return;
   if (e.target.closest('input,textarea,select,[contenteditable]')){ if (e.key === 'Escape') e.target.blur(); return; }
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return;
+  // Space / Enter on a focused button, link or list row does what it does there, not a review action
+  if ((e.key === ' ' || e.key === 'Enter') && !leader && e.target.closest('button,a,summary,[tabindex],[role=button]')) return;
   if (e.key === ' ' && !leader){ side = side === 'front' ? 'back' : 'front'; renderPreview(); e.preventDefault(); return; }
   if (e.key === 'j' && !leader){ move(1); return; } if (e.key === 'k' && !leader){ move(-1); return; }
   reviewAction(e.key, e);
@@ -382,7 +391,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();
   const kc = capturing;
   if (MOD_KEYS.includes(e.key)){ kc.dataset.mod = e.key; return; }  // decided on keyup (a tap)
-  commitCapture(kc, e.key === 'Escape' ? null : e.key === 'Backspace' ? '' : e.key);
+  commitCapture(kc, e.key === 'Escape' || e.key === 'Tab' ? null : e.key === 'Backspace' ? '' : e.key);
 }, true);
 document.addEventListener('keyup', e => { if (capturing && MOD_KEYS.includes(e.key) && capturing.dataset.mod === e.key){ e.preventDefault(); commitCapture(capturing, e.key); } }, true);
 function commitCapture(kc, key){

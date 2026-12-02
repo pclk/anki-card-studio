@@ -125,6 +125,7 @@ async function importFiles(files, mode, opts = {}){
   const handleJSONText = (txt, name) => {
     const {bundles, errors: e} = extractBundles(txt);
     e.forEach(x => errors.push(`${name}: ${x}`));
+    if (!bundles.length && !e.length) errors.push(`${name}: no cards found - the file looks cut off or isn't an anki_bundle.json / anki_revision.json. Download it again from the chat, or paste the reply below instead.`);
     for (const b of bundles){ sums.push(applyBundle(b, mode, opts)); mode = 'merge'; }
   };
   const handleImage = (blob, name) => { const fn = name.split('/').pop(); setMediaBlob(fn, blob, {origin: (S.media[fn] || {}).origin || 'upload'}); imgs++; };
@@ -170,6 +171,9 @@ async function afterImport(){
   fetchUrlImages();
 }
 function wireDrop(zone, input, handler){
+  // a drop zone is also a button: Tab reaches it, Enter / Space opens the file picker
+  zone.tabIndex = 0; zone.setAttribute('role', 'button');
+  zone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); input.click(); } });
   zone.addEventListener('click', () => input.click());
   input.addEventListener('change', () => { if (input.files.length) handler([...input.files]); input.value = ''; });
   zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });

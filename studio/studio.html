@@ -11,7 +11,7 @@
 <style>
 :root{
   --bg:#f6f7f9; --panel:#ffffff; --panel2:#f0f2f5; --text:#1d2330; --muted:#5d6675; --line:#dde1e7;
-  --accent:#2f6fde; --accent-ink:#ffffff; --ok:#1f8a4c; --warn:#b26a00; --bad:#c9353f; --rev:#7a4fd6;
+  --accent:#2f6fde; --accent-ink:#ffffff; --ok:#1a7a43; --warn:#975a00; --bad:#c9353f; --rev:#7a4fd6;
   --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 14px rgba(16,24,40,.06);
 }
 @media (prefers-color-scheme: dark){
@@ -39,7 +39,8 @@ header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1p
 header h1{font-size:16px;white-space:nowrap}
 nav.tabs{display:flex;gap:2px;overflow-x:auto;flex:1}
 nav.tabs button{background:none;border:0;padding:15px 12px 13px;border-bottom:2px solid transparent;cursor:pointer;color:var(--muted);white-space:nowrap}
-nav.tabs button.active{color:var(--text);border-bottom-color:var(--accent);font-weight:600}
+/* text-shadow instead of a bolder weight: the active tab gets no wider, so the tabs after it don't shift */
+nav.tabs button.active{color:var(--text);border-bottom-color:var(--accent);text-shadow:.35px 0 0 currentColor,-.35px 0 0 currentColor}
 nav.tabs .n{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--panel2);font-size:11px;text-align:center;margin-right:6px}
 .hdr-actions{display:flex;gap:6px}
 main{padding:16px;max-width:1500px;margin:0 auto}
@@ -54,6 +55,9 @@ label.f > span.hint{font-weight:400;color:var(--muted);font-size:12px}
 input[type=text],input[type=number],input[type=url],input[type=search],select,textarea{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:7px 9px;width:100%}
 textarea{resize:vertical;min-height:70px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.45}
 input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:0;border-color:var(--accent)}
+/* keyboard focus is always visible (mouse clicks don't show it) */
+button:focus-visible,summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+nav.tabs button:focus-visible,.ci:focus-visible,.tn:focus-visible{outline-offset:-2px}
 .check{display:flex;gap:7px;align-items:flex-start;font-weight:400}
 .check input{margin-top:3px}
 .btn{border:1px solid var(--line);background:var(--panel);padding:7px 12px;border-radius:7px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
@@ -61,16 +65,19 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
 .btn.primary:hover{filter:brightness(1.07)}
 .btn.sm{padding:4px 8px;font-size:12px}
-.btn.ok{border-color:var(--ok);color:var(--ok)} .btn.ok.on{background:var(--ok);color:#fff}
-.btn.warn{border-color:var(--warn);color:var(--warn)} .btn.warn.on{background:var(--warn);color:#fff}
-.btn.bad{border-color:var(--bad);color:var(--bad)} .btn.bad.on{background:var(--bad);color:#fff}
+/* a filled status button: white text on the light theme's dark fills, dark text on the dark theme's bright ones (--accent-ink) */
+.btn.ok{border-color:var(--ok);color:var(--ok)} .btn.ok.on{background:var(--ok);color:var(--accent-ink)}
+.btn.warn{border-color:var(--warn);color:var(--warn)} .btn.warn.on{background:var(--warn);color:var(--accent-ink)}
+.btn.bad{border-color:var(--bad);color:var(--bad)} .btn.bad.on{background:var(--bad);color:var(--accent-ink)}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .kbd{font:11px ui-monospace,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--muted)}
+.btn.on .kbd,.btn.primary .kbd,.seg button.on .kbd{color:inherit;border-color:color-mix(in srgb,currentColor 45%,transparent)}
 .drop:not(.ci):not(.dot){border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;color:var(--muted);cursor:pointer}
 .drop:not(.ci):not(.dot).over{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .note{border-left:3px solid var(--accent);background:var(--panel2);padding:8px 12px;border-radius:6px}
 .note.warn{border-color:var(--warn)} .note.bad{border-color:var(--bad)} .note.ok{border-color:var(--ok)}
 .pill{display:inline-block;font-size:11px;border-radius:10px;padding:1px 8px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.pill:empty{display:none}
 .pill.ok{color:var(--ok);border-color:var(--ok)} .pill.warn{color:var(--warn);border-color:var(--warn)} .pill.bad{color:var(--bad);border-color:var(--bad)} .pill.rev{color:var(--rev);border-color:var(--rev)}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:100;max-width:90vw}
 #toast.show{opacity:1}
@@ -79,16 +86,21 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
 .steps li::before{content:counter(s);position:absolute;left:0;top:1px;width:20px;height:20px;border-radius:50%;background:var(--panel2);font-size:11px;text-align:center;line-height:20px;font-weight:700}
 
 /* review */
-.review{display:grid;grid-template-columns:clamp(200px,17vw,260px) minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
+.review{display:grid;grid-template-columns:clamp(190px,16vw,260px) minmax(0,1fr) minmax(0,1.1fr);gap:14px;align-items:start}
 .cardlist{position:sticky;top:68px;max-height:calc(100vh - 84px);display:flex;flex-direction:column;padding:10px}
 .cardlist .items{overflow-y:auto;flex:1;margin:8px -4px 0;padding:0 4px}
 .ci{display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:6px;cursor:pointer;border:1px solid transparent}
 .ci:hover{background:var(--panel2)} .ci.cur{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent)}
 .ci .dot{width:8px;height:8px;border-radius:50%;margin-top:5px;flex:none;background:var(--line)}
 .dot.ok{background:var(--ok)} .dot.change{background:var(--warn)} .dot.drop{background:var(--bad)}
+.ci .dot.new{background:none;box-shadow:inset 0 0 0 1.5px var(--muted)}
 .ci .t{font-size:12.5px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .ci .id{font:11px ui-monospace,monospace;color:var(--muted)}
-.ci.drop .t{text-decoration:line-through;color:var(--muted)} .ci.drop{opacity:.7}
+.ci.drop .t{text-decoration:line-through;color:var(--muted)}
+#progText span{white-space:nowrap}
+/* the search / filter shows no cards: the card still open is dimmed, and its verdict buttons are disabled */
+.review.no-match .preview-host,.review.no-match #fieldsPanel{opacity:.4}
+.cardlist .foot{flex-wrap:nowrap;gap:4px}
 .ci .tm{margin-left:auto;flex:none;font:11px ui-monospace,monospace;color:var(--muted);padding-left:6px;white-space:nowrap}
 .ci .tm.live{color:var(--accent)}
 .progress{height:6px;border-radius:3px;background:var(--panel2);overflow:hidden;display:flex}
@@ -100,13 +112,14 @@ input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(
 .seg button{border:0;background:var(--panel);padding:5px 10px;cursor:pointer}
 .seg button.on{background:var(--accent);color:var(--accent-ink)}
 .field{border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--panel)}
-.field .fh{display:flex;align-items:center;gap:4px;padding:4px 6px;background:var(--panel2);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.field .fh{display:flex;align-items:center;gap:2px;padding:4px 6px;background:var(--panel2);border-bottom:1px solid var(--line);flex-wrap:wrap}
 .field .fh b{font-size:12px;margin-right:6px}
-.field .fh button{border:1px solid transparent;background:none;border-radius:5px;padding:2px 7px;cursor:pointer;font-size:12px}
+.field .fh button{border:1px solid transparent;background:none;border-radius:5px;padding:2px 5px;cursor:pointer;font-size:12px}
 .field .fh button:hover{border-color:var(--line);background:var(--panel)}
 .field .fh select{width:auto;padding:1px 4px;font-size:12px}
 .field textarea{border:0;border-radius:0;min-height:90px}
 .field textarea:focus{outline:none}
+.field:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
 .imgrow{display:flex;gap:10px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:8px}
 .imgrow img,.imgrow .ph{width:64px;height:48px;object-fit:contain;border-radius:4px;background:var(--panel2);flex:none}
 .imgrow .ph{display:flex;align-items:center;justify-content:center;font-size:20px}
@@ -188,9 +201,11 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
 }
 /* ---- right sidebar (projects, data, settings) */
 body.sb-open main{margin-right:300px}
+/* the header keeps its tabs clear of the ☰ handle, and of the sidebar when it is open (the tabs scroll if they don't fit) */
+@media (min-width:701px){ header{padding-right:52px} body.sb-open header{padding-right:352px} }
 #sidebar{position:fixed;top:0;right:0;bottom:0;width:300px;background:var(--panel);border-left:1px solid var(--line);z-index:40;transform:translateX(100%);transition:transform .18s;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
 body.sb-open #sidebar{transform:none}
-#sbHandle{position:fixed;right:0;top:11px;z-index:41;border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;background:var(--panel);padding:7px 7px;cursor:pointer;font-size:13px;line-height:1;color:var(--muted)}
+#sbHandle{position:fixed;right:0;top:9px;z-index:41;border:1px solid var(--line);border-right:0;border-radius:8px 0 0 8px;background:var(--panel);min-width:36px;height:34px;padding:0 10px;cursor:pointer;font-size:15px;line-height:1;color:var(--text);box-shadow:var(--shadow)}
 body.sb-open #sbHandle{right:300px}
 #sidebar > *,.tree > *,#sidebar .sbsec > *{flex:none}
 #sidebar h3{margin:0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
@@ -389,7 +404,7 @@ input,textarea{max-width:100%}
 .keycap{font:12px ui-monospace,monospace;text-align:center;cursor:pointer}
 .keycap.listening{outline:2px solid var(--accent)}
 .leadrow{display:grid;grid-template-columns:54px 1fr 110px 28px;gap:6px;align-items:center}
-.pill.edited{background:color-mix(in srgb,#8250df 18%,transparent);color:#8250df}
+.pill.edited{background:color-mix(in srgb,var(--rev) 12%,transparent);color:var(--rev);border-color:var(--rev)}
 /* ---- phone shell (up to 700px, studio/src/21-phone.js): a title bar on top, the tabs as an icon bar at the bottom,
    More for the rest. env(safe-area-inset-*) keeps clear of the notch / Dynamic Island and the home indicator */
 #hdrProj,#tabMore,.ti,#sbScrim{display:none}
@@ -582,14 +597,7 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
     <div class="stack" style="gap:8px">
       <b>Prompts</b>
       <label class="check small"><input type="checkbox" id="setCopy"> Show the <b>📋 Copy</b> buttons next to prompts, to paste them into a chat yourself</label>
-      <span class="small muted">Off by default. Choose <b>Manual transfer</b> next to any prompt to show Copy and file options everywhere, including without a paired Mac. Your choice is saved.</span>
-    </div>
-    <div class="stack" style="gap:8px">
-      <b>Swiping (touch screens)</b>
-      <span class="small muted">On a phone, swipe the card right to approve and left to exclude.</span>
-      <label class="f">How far to swipe: <b id="swDistV"></b> of the card's width<input type="range" id="swDist" min="8" max="60" step="1"></label>
-      <label class="f">How diagonal it may be: up to <b id="swAngV"></b> off horizontal<span class="hint">Higher = more leeway for slanted swipes; steeper movements scroll the card instead.</span><input type="range" id="swAng" min="10" max="75" step="1"></label>
-      <label class="check small"><input type="checkbox" id="swFx"> Light up the screen and burst stars when you swipe</label>
+      <span class="small muted">Without a paired Mac, Copy always shows - it is how a prompt gets to a chat. With one, <b>▶ Run on Mac</b> takes its place unless this is ticked (or you choose <b>Manual transfer</b> next to a prompt). Your choice is saved.</span>
     </div>
     <div class="stack" style="gap:8px">
       <b>Review keys</b><span class="small muted">Click a key, then press the new key. Esc cancels, Backspace clears. Modifier keys (⌘ Cmd, Ctrl, Alt, Shift) count when tapped on their own.</span>
@@ -600,6 +608,13 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
       <div class="leadrow small muted"><span>Key</span><span>Feedback text (empty = type your own)</span><span>Then</span><span></span></div>
       <div id="leadRows" class="stack" style="gap:6px"></div>
       <div><button class="btn sm" id="leadAdd">＋ Add option</button></div>
+    </div>
+    <div class="stack" style="gap:8px">
+      <b>Swiping (touch screens)</b>
+      <span class="small muted">On a phone, swipe the card right to approve and left to exclude.</span>
+      <label class="f"><span>How far to swipe: <b id="swDistV"></b> of the card's width</span><input type="range" id="swDist" min="8" max="60" step="1"></label>
+      <label class="f"><span>How diagonal it may be: up to <b id="swAngV"></b> off horizontal</span><span class="hint">Higher = more leeway for slanted swipes; steeper movements scroll the card instead.</span><input type="range" id="swAng" min="10" max="75" step="1"></label>
+      <label class="check small"><input type="checkbox" id="swFx"> Light up the screen and burst stars when you swipe</label>
     </div>
     <div class="row" style="gap:8px;border-top:1px solid var(--line);padding-top:12px">
       <button class="btn sm" id="setExport">⬇ Export settings</button>
@@ -658,7 +673,7 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
   </div>
 </section>
 <section class="tab" id="tab-checker">
-  <div class="panel stack" style="max-width:1000px">
+  <div class="panel stack" style="max-width:1000px;margin:0 auto">
     <div class="row" style="flex-wrap:wrap;gap:8px"><h2 style="margin:0">Checker</h2><span class="small muted" id="ckSum"></span><span class="spacer"></span><button class="btn" id="ckReset">Reset to defaults</button></div>
     <p class="small muted" style="margin:0">The card-quality checks, set once here and used everywhere: Claude runs them while writing cards (<code>validate()</code>), and they drive the <b>Prompt</b>, <b>Analytics</b>, the card's check list in <b>Review</b>, revisions and the global revision in <b>Revise</b>, and the verdict in <b>Export</b>. <i>error</i> must be fixed, <i>warn</i> is fixed unless clearly fine, <i>off</i> is ignored; for limits, 0 means no limit. Kept for all your projects. Open <b>What it looks for</b> on any check to see exactly how it decides.</p>
     <div id="ckGrid" class="ck-grid"></div>
@@ -852,8 +867,8 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
         <select id="deckFilter" hidden></select>
       </div>
       <input type="text" id="search" placeholder="Search…" style="margin-top:6px">
-      <div class="items" id="cardItems"></div>
-      <div class="row" style="margin-top:8px"><button class="btn sm" id="btnAddCard">＋ New card</button><button class="btn sm" id="btnImgReview" title="Review every image: approve it or mark it broken">🖼 Images</button><span class="spacer"></span><button class="btn sm" id="btnApproveAll" title="Approve all unreviewed cards in this filter">✓ all</button></div>
+      <div class="items" id="cardItems" role="listbox" aria-label="Cards"></div>
+      <div class="row foot" style="margin-top:8px"><button class="btn sm" id="btnAddCard" title="New card">＋ New</button><button class="btn sm" id="btnImgReview" title="Review every image: approve it or mark it broken">🖼 Images</button><span class="spacer"></span><button class="btn sm" id="btnApproveAll" title="Approve all unreviewed cards in this filter" aria-label="Approve all unreviewed cards in this filter">✓ All</button></div>
     </aside>
 
     <div class="stack" id="editorCol">
@@ -893,7 +908,7 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
       <div class="preview-wrap stack">
         <div class="row">
           <div class="seg" id="sideSeg"><button data-side="front">Front</button><button data-side="back" class="on">Back</button></div>
-          <span class="kbd" data-k="flip">Tab</span>
+          <span class="kbd" data-k="flip">Space</span>
           <span class="small muted" id="clozeNote" hidden>all deletions shown</span>
           <span class="spacer"></span>
           <label class="check small"><input type="checkbox" id="nightPrev" checked> Night mode</label>
@@ -1038,13 +1053,12 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
     </div>
   </div>
 </section>
-</main>
 
 <!-- =============================================================== ASSISTANT -->
 <section class="tab" id="tab-assistant">
   <div class="panel stack">
     <h2 style="margin:0">Ask Claude about this project</h2>
-    <p class="small muted" style="margin:0">Claude gets the whole project - every card with its status, sub-deck, tags, hidden notes, sources and your feedback, what the Checker found, and the text of your sources - and a command-line tool to search and filter it. It answers here. If you let it, it also edits cards and proposes changes - statuses, tags, sub-decks, feedback, global revisions, Checker and hidden-notes settings, an Anki package, new projects, deleting another project: <b>nothing changes until you click Apply</b> (unless you choose to apply at once), and approved cards it edits wait for a re-check. It runs on your Mac (Settings → Mac bridge); without one, <i>Copy for a chat</i> gives you the prompt and the files to attach.</p>
+    <p class="small muted" style="margin:0">Claude gets the whole project - every card with its status, sub-deck, tags, hidden notes, sources and your feedback, what the Checker found, and the text of your sources - and a command-line tool to search and filter it. It answers here. If you let it, it also edits cards and proposes changes - statuses, tags, sub-decks, feedback, global revisions, Checker and hidden-notes settings, an Anki package, new projects, deleting another project: <b>nothing changes until you click Apply</b> (unless you choose to apply at once), and approved cards it edits wait for a re-check. <span id="askHow">It runs on your Mac (Settings → Mac bridge); without one, <i>Copy for a chat</i> gives you the prompt and the files to attach.</span></p>
     <textarea id="askText" rows="4" placeholder="e.g. Which cards in L03 test the same thing? · Find approved cards whose code isn't Java and convert them to Java · Tag every card about recursion with 'recursion' · Which sub-deck has the most Checker errors, and why?"></textarea>
     <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
       <label class="f">Which cards<select id="askScope"><option value="all">The whole project</option><option value="scope">Only the selected sub-deck</option></select></label>
@@ -1067,6 +1081,7 @@ function a(e,t){return n(e)||r(e,t)||o(e,t)||i()}function o(e,n){if(e){if(typeof
     <div id="askResult"></div>
   </div>
 </section>
+</main>
 
 <!-- =============================================================== IMAGE DIALOG -->
 <dialog id="irDlg" aria-label="Review images">
@@ -5325,12 +5340,13 @@ const CARD_CSS = `.card{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",
 .aa-src-shot img{display:block;max-width:100%;margin-top:6px;border:1px solid rgba(127,127,127,.35);border-radius:6px}
 .aa-src-excerpt{margin-top:6px;padding:6px 10px;border-left:3px solid #e0a000;background:rgba(224,160,0,.07);border-radius:0 6px 6px 0;font-size:.92em;white-space:pre-wrap;line-height:1.45}
 .aa-src-excerpt mark{background:rgba(255,214,0,.55);color:inherit;border-radius:2px;padding:0 1px}
-.nightMode .aa-src-excerpt mark{background:rgba(255,196,0,.35)}
+.nightMode .aa-src-excerpt mark{background:#ffd54a;color:#1f2328}
 .front{font-size:1.12em;font-weight:600;line-height:1.4}
 hr#answer{border:none;border-top:2px solid #d0d7de;margin:16px 0}
 .aa-answer{font-size:1.05em;font-weight:700;color:#0b4f9c;background:#e8f1fb;border-radius:8px;padding:8px 12px;margin:2px 0 10px}
 .extra{margin-top:14px;padding-top:10px;border-top:1px dashed #d0d7de;font-size:.92em;color:#3d444d}
-.source{margin-top:12px;font-size:.7em;color:#8b949e}
+.source{margin-top:12px;font-size:.7em;color:#636c76}
+.nightMode .source{color:#8b949e}
 img{max-width:100%;max-height:440px;height:auto;display:block;margin:12px auto;border-radius:6px}
 figure.aa-fig{margin:12px 0;text-align:center}
 figure.aa-fig img{margin-bottom:4px}
@@ -5385,13 +5401,27 @@ pre code,code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .nightMode .hljs-comment,.nightMode .hljs-quote{color:#8b949e}.nightMode .hljs-built_in,.nightMode .hljs-symbol{color:#ffa657}.nightMode .hljs-meta,.nightMode .hljs-tag,.nightMode .hljs-name{color:#7ee787}`;
 function loadScript(src){ return new Promise((res, rej) => { const s3 = document.createElement('script'); s3.src = src; s3.onload = res; s3.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(s3); }); }
 const KATEX = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/';
-let katexLoading = null;
+let katexLoading = null, katexFailedAt = 0;
 /** render \( … \) and \[ … \] the way Anki's MathJax will (KaTeX loads the first time a card has maths) */
-async function renderMath(root){
+async function renderMath(root, retry){
   if (!/\\\(|\\\[/.test(root.textContent)) return;
   if (!window.renderMathInElement){
+    // after a failed download, try again on its own only every 30 s (Retry tries at once)
+    if (!katexLoading && !retry && Date.now() - katexFailedAt < 30000) katexLoading = Promise.resolve();
     katexLoading = katexLoading || loadScript(KATEX + 'katex.min.js').then(() => loadScript(KATEX + 'contrib/auto-render.min.js')).catch(() => null);
-    await katexLoading; if (!window.renderMathInElement) return;
+    await katexLoading;
+    if (!window.renderMathInElement){
+      // say so, instead of leaving raw LaTeX that looks like a broken card; Retry tries the download again
+      katexLoading = null; katexFailedAt = Date.now();
+      if (root.isConnected && !root.querySelector('.aa-math-err')){
+        const n = document.createElement('div'); n.className = 'aa-math-err';
+        n.style.cssText = 'font:13px/1.4 system-ui,sans-serif;margin:0 0 10px;padding:6px 10px;border-radius:6px;background:rgba(224,160,0,.14);border-left:3px solid #e0a000';
+        n.innerHTML = 'Maths preview unavailable: KaTeX could not be downloaded (offline?). The LaTeX below is fine for Anki. <button type="button" style="margin-left:6px">Retry</button>';
+        n.querySelector('button').onclick = () => { n.remove(); renderMath(root, true); };
+        root.prepend(n);
+      }
+      return;
+    }
   }
   if (!root.getRootNode().querySelector('link[data-katex]')){ const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KATEX + 'katex.min.css'; l.dataset.katex = 1; (root.getRootNode().host ? root.getRootNode() : document.head).prepend(l); }
   try { renderMathInElement(root, {delimiters: [{left: '\\(', right: '\\)', display: false}, {left: '\\[', right: '\\]', display: true}], throwOnError: false, ignoredTags: ['pre', 'code', 'textarea']}); } catch (e) { console.warn('math', e); }
@@ -6412,7 +6442,7 @@ function renderTree(){
     }
   }
   const count = n => deckCounts.get(nodeDeckOf(n)) || 0;
-  const row = (cls, depth, tw, name, ct, data, togKey) => `<div class="tn ${cls}" ${data} style="padding-left:${6 + depth * 14}px"><span class="tw${togKey ? ' tog' : ''}" ${togKey ? `data-tog="${esc(togKey)}" title="Expand / collapse"` : ''}>${tw}</span><span class="nm" title="${esc(name)}">${mark(name)}</span><span class="ct">${ct}</span></div>`;
+  const row = (cls, depth, tw, name, ct, data, togKey) => `<div class="tn ${cls}" ${data} role="treeitem" tabindex="0" aria-level="${depth + 1}" aria-selected="${/\btsel\b/.test(cls)}"${togKey ? ` aria-expanded="${tw === '▾'}"` : ''} style="padding-left:${6 + depth * 14}px"><span class="tw${togKey ? ' tog' : ''}" ${togKey ? `data-tog="${esc(togKey)}" title="Expand / collapse"` : ''}>${tw}</span><span class="nm" title="${esc(name)}">${mark(name)}</span><span class="ct">${ct}</span></div>`;
   // with a filter: show matches and the path to them, everything expanded
   const anyHit = (list, kidsOf, n) => hit(n.name) || kidsOf(n.id).some(k => anyHit(list, kidsOf, k));
   // the same drawing for every project: the open one counts cards live, the others show their saved sub-deck tree
@@ -6457,6 +6487,16 @@ async function setScope(id){
   const active = ($('#tabs button.active') || {dataset: {}}).dataset.tab || 'prompt'; showTab(active); buildPrompt();
 }
 $('#treeFilter').addEventListener('input', () => renderTree());
+// the tree from the keyboard: Enter / Space selects, → / ← open and close, ↑ ↓ move between rows
+const tnKey = t => t.dataset.node ? 'n:' + t.dataset.node : t.dataset.pnode ? 'q:' + t.dataset.pnode : 'p:' + t.dataset.proj;
+const focusTn = k => { const t = [...$$('#tree .tn')].find(x => tnKey(x) === k); if (t) t.focus(); };
+$('#tree').addEventListener('keydown', e => {
+  const t = e.target.closest('.tn'); if (!t || e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = tnKey(t), tog = t.querySelector('[data-tog]');
+  if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); t.click(); setTimeout(() => focusTn(k), 0); }
+  else if ((e.key === 'ArrowRight' && t.getAttribute('aria-expanded') === 'false') || (e.key === 'ArrowLeft' && t.getAttribute('aria-expanded') === 'true')){ e.preventDefault(); tog.click(); focusTn(k); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); (e.key === 'ArrowDown' ? t.nextElementSibling : t.previousElementSibling)?.focus(); }
+});
 $('#treeFilter').addEventListener('keydown', e => { if (e.key === 'Escape'){ e.target.value = ''; renderTree(); } });
 $('#tree').addEventListener('click', async e => {
   const tog = e.target.closest('[data-tog]');
@@ -7492,6 +7532,7 @@ async function importFiles(files, mode, opts = {}){
   const handleJSONText = (txt, name) => {
     const {bundles, errors: e} = extractBundles(txt);
     e.forEach(x => errors.push(`${name}: ${x}`));
+    if (!bundles.length && !e.length) errors.push(`${name}: no cards found - the file looks cut off or isn't an anki_bundle.json / anki_revision.json. Download it again from the chat, or paste the reply below instead.`);
     for (const b of bundles){ sums.push(applyBundle(b, mode, opts)); mode = 'merge'; }
   };
   const handleImage = (blob, name) => { const fn = name.split('/').pop(); setMediaBlob(fn, blob, {origin: (S.media[fn] || {}).origin || 'upload'}); imgs++; };
@@ -7537,6 +7578,9 @@ async function afterImport(){
   fetchUrlImages();
 }
 function wireDrop(zone, input, handler){
+  // a drop zone is also a button: Tab reaches it, Enter / Space opens the file picker
+  zone.tabIndex = 0; zone.setAttribute('role', 'button');
+  zone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); input.click(); } });
   zone.addEventListener('click', () => input.click());
   input.addEventListener('change', () => { if (input.files.length) handler([...input.files]); input.value = ''; });
   zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('over'); });
@@ -7913,8 +7957,8 @@ function renderOrderControls(){
 $('#orderSel').onchange = e => { S.order = e.target.value; save(); renderReview(); };
 $('#deckFilter').onchange = e => { S.deckFilter = e.target.value; renderReview(); };
 function cardTitle(c){ return stripHtml(c.type === 'cloze' ? c.text.replace(/\{\{c\d+::([\s\S]*?)(::[\s\S]*?)?\}\}/g, '[$1]') : c.front) || '(empty)'; }
-const listRow = c => `<div class="ci ${c.id === S.curId ? 'cur' : ''} ${c.status}" data-id="${esc(c.id)}">
-    <span class="dot ${c.status}"></span><div style="min-width:0"><div class="id">${esc(c.id)} · ${c.type}${S.order === 'mixed' && typeof c.ord === 'number' ? ' · #' + (Math.round(c.ord % 100000) + 1) : ''}${c.edited ? ' · <span style="color:#8250df">edited</span>' : ''}${c.recheck ? ' · <span style="color:var(--warn)">re-check</span>' : ''}${cardMissing(c) ? ' · <span style="color:var(--warn)">img?</span>' : ''}</div><div class="t">${esc(cardTitle(c))}</div></div><span class="tm ${c.id === S.curId ? 'live' : ''}" data-tm="${esc(c.id)}">${fmtTime(c.time)}</span></div>`;
+const listRow = c => `<div class="ci ${c.id === S.curId ? 'cur' : ''} ${c.status}" data-id="${esc(c.id)}" role="option" tabindex="0" aria-selected="${c.id === S.curId}">
+    <span class="dot ${c.status}"></span><div style="min-width:0"><div class="id">${esc(c.id)} · ${c.type}${S.order === 'mixed' && typeof c.ord === 'number' ? ' · #' + (Math.round(c.ord % 100000) + 1) : ''}${c.edited ? ' · <span style="color:var(--rev)">edited</span>' : ''}${c.recheck ? ' · <span style="color:var(--warn)">re-check</span>' : ''}${cardMissing(c) ? ' · <span style="color:var(--warn)">img?</span>' : ''}</div><div class="t">${esc(cardTitle(c))}</div></div><span class="tm ${c.id === S.curId ? 'live' : ''}" data-tm="${esc(c.id)}">${fmtTime(c.time)}</span></div>`;
 /* the card list is rebuilt only when the cards shown (or their order) change; otherwise only rows that differ are
    replaced, so moving or swiping touches 2-3 rows instead of rebuilding ~1000 */
 let listState = {key: null, rows: new Map(), sigs: new Map()};
@@ -7923,7 +7967,7 @@ const rowSig = c => [c.id === S.curId, c.status, c.type, fmtTime(c.time), !!c.ed
 function renderList(){
   const list = filtered(), box = $('#cardItems');
   const key = curProject + '|' + list.map(c => c.id).join('|');
-  if (!list.length){ box.innerHTML = '<div class="muted small" style="padding:8px">No cards match.</div>'; listState = {key: null, rows: new Map(), sigs: new Map()}; }
+  if (!list.length){ box.innerHTML = `<div class="muted small" style="padding:8px">No cards match.${S.q || S.filter !== 'all' || S.deckFilter ? ' <button class="btn sm" id="btnClearFilters" style="margin-top:6px">Clear filters</button>' : ''}</div>`; listState = {key: null, rows: new Map(), sigs: new Map()}; }
   else if (key !== listState.key || box.children.length !== list.length){
     const rows = new Map(list.map(c => [c.id, listRow(c)]));
     box.innerHTML = [...rows.values()].join('');
@@ -7945,18 +7989,45 @@ function renderList(){
   const timed = S.cards.filter(c => (c.time || 0) >= 2 && c.status !== 'new');
   const avg = timed.length ? timed.reduce((a, c) => a + c.time, 0) / timed.length : 0;
   const left = cnt('new');
-  $('#progText').innerHTML = `${cnt('ok')} approved · ${cnt('change')} change · ${cnt('drop')} excluded · ${left} left<br>⏱ ${fmtTime(total, true)} spent`
-    + (avg ? ` · avg <b>${fmtTime(avg, true)}</b>/card · ~<b>${fmtTime(avg * left, true)}</b> to go` : '');
+  // each part stays on one line; the parts wrap between them
+  $('#progText').innerHTML = `<span>${cnt('ok')} approved ·</span> <span>${cnt('change')} change ·</span> <span>${cnt('drop')} excluded ·</span> <span>${left} left</span><br><span>⏱ ${fmtTime(total, true)} spent</span>`
+    + (avg ? ` <span>· avg <b>${fmtTime(avg, true)}</b>/card</span> <span>· ~<b>${fmtTime(avg * left, true)}</b> to go</span>` : '');
+  syncVerdicts(list);
   if (centerNext){ centerNext = false; centerCurrent(); }
+}
+/** the verdict buttons act on the card shown, so they only work while that card is in the list (a search with no
+    results must not approve the card that was open before it) */
+function curShown(list = filtered()){ return !!S.curId && list.some(c => c.id === S.curId); }
+function syncVerdicts(list){
+  const on = curShown(list), pos = list.findIndex(x => x.id === S.curId);
+  $('#curLabel').textContent = on ? `Card ${pos + 1} of ${list.length}` : list.length ? `Not in this view (${list.length} shown)` : 'No cards match';
+  $('#curLabel').title = S.curId || '';
+  $('#hudPos').textContent = `${on ? pos + 1 : '–'} / ${list.length}`;
+  ['#stOk', '#stChange', '#stDrop', '#stReset'].forEach(q => { $(q).disabled = !on; });
+  $('#reviewUI').classList.toggle('no-match', !on);
+}
+/** after the filter or search changes: if the open card is no longer listed, open the first one that is */
+function reconcileSelection(){
+  const list = filtered();
+  if (list.length && !curShown(list)) select(list[0].id); else renderList();
 }
 let centerNext = true;
 function centerCurrent(){
   const box = $('#cardItems'), el = $('#cardItems .ci.cur'); if (!box || !el) return;
   box.scrollTop = el.offsetTop - box.offsetTop - box.clientHeight / 2 + el.offsetHeight / 2;
 }
-$('#cardItems').addEventListener('click', e => { const it = e.target.closest('.ci'); if (it){ select(it.dataset.id); } });
-$('#filter').onchange = e => { S.filter = e.target.value; renderList(); };
-$('#search').oninput = debounce(e => { S.q = e.target.value; renderList(); }, 120);
+$('#cardItems').addEventListener('click', e => {
+  if (e.target.closest('#btnClearFilters')){ S.q = ''; $('#search').value = ''; S.filter = 'all'; $('#filter').value = 'all'; S.deckFilter = ''; renderReview(); return; }
+  const it = e.target.closest('.ci'); if (it){ select(it.dataset.id); }
+});
+// the list from the keyboard: Enter / Space opens a card, ↑ ↓ move between rows (focus stays in the list)
+$('#cardItems').addEventListener('keydown', e => {
+  const it = e.target.closest('.ci'); if (!it || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); e.stopPropagation(); select(it.dataset.id); $(`#cardItems .ci[data-id="${CSS.escape(it.dataset.id)}"]`)?.focus(); }
+  else if (e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); e.stopPropagation(); (e.key === 'ArrowDown' ? it.nextElementSibling : it.previousElementSibling)?.focus(); }
+});
+$('#filter').onchange = e => { S.filter = e.target.value; reconcileSelection(); };
+$('#search').oninput = debounce(e => { S.q = e.target.value; reconcileSelection(); }, 120);
 // moving to a card isn't a change to upload; the position is remembered in this browser
 function select(id){ S.curId = id; side = 'back'; clozeN = 1; centerNext = true; renderReview(); try { localStorage.setItem('acs-cur:' + curProject, id); } catch {} }
 function move(delta){
@@ -7982,15 +8053,13 @@ function renderReview(){
   const c = curCard();
   renderOrderControls();
   renderList();
-  const list = filtered(), pos = list.findIndex(x => x.id === c.id);
-  $('#curLabel').textContent = `${c.id}  (${pos >= 0 ? pos + 1 : '–'} / ${list.length})`;
-  $('#hudPos').textContent = `${pos >= 0 ? pos + 1 : '–'} / ${list.length}`;
   { const stt = c.recheck ? '⟳ Re-check' : {ok: '✓ Approved', drop: '✕ Excluded', change: '✎ Change'}[c.status] || ''; $('#hudStatus').textContent = stt; $('#hudStatus').className = stt ? 's-' + (c.recheck ? 'change' : c.status) : ''; }
   $('#curTimer').textContent = '⏱ ' + fmtTime(c.time, true);
   $('#curBadges').innerHTML = badgesHTML(c);
   $('#edType').value = c.type;
   $('#stOk').classList.toggle('on', c.status === 'ok'); $('#stChange').classList.toggle('on', c.status === 'change'); $('#stDrop').classList.toggle('on', c.status === 'drop');
   if (document.activeElement !== $('#edFeedback')) $('#edFeedback').value = c.feedback || '';
+  syncFeedbackBox(c);
   syncMobileBar();
   $('#prevWrap').hidden = !c.prev;
   if (c.prev){
@@ -8223,9 +8292,15 @@ function badgesHTML(c){
     + (c.edited ? '<span class="pill edited" title="You edited this card\'s fields directly">field-edited</span>' : '');
 }
 function renderReviewSoft(){ const c = curCard(); renderList(); updateTabCounts(); $('#stOk').classList.toggle('on', c.status === 'ok'); $('#stChange').classList.toggle('on', c.status === 'change'); $('#stDrop').classList.toggle('on', c.status === 'drop');
-  $('#curBadges').innerHTML = badgesHTML(c); }
+  $('#curBadges').innerHTML = badgesHTML(c); syncFeedbackBox(c); }
+/** "What should the AI change?" takes room only once a change is requested (W / Request change) or written */
+function syncFeedbackBox(c){
+  const ta = $('#edFeedback');
+  $('#fbWrap').hidden = !(c && (c.status === 'change' || (c.feedback || '').trim() || document.activeElement === ta));
+}
 function setStatus(st){
   const c = curCard(); if (!c) return;
+  if (!curShown()) return toast('No card in this view - clear the search or filter first');
   setCardStatus(c, (c.status === st && st !== 'ok' && !c.recheck) ? 'new' : st);
   save();
   if (st === 'change' && c.status === 'change'){ renderReviewSoft(); $('#edFeedback').focus(); return; }
@@ -8233,7 +8308,7 @@ function setStatus(st){
   renderReview();
 }
 $('#stOk').onclick = () => setStatus('ok'); $('#stChange').onclick = () => setStatus('change'); $('#stDrop').onclick = () => setStatus('drop');
-$('#stReset').onclick = () => { const c = curCard(); setCardStatus(c, 'new'); save(); renderReview(); };
+$('#stReset').onclick = () => { const c = curCard(); if (!c || !curShown()) return; setCardStatus(c, 'new'); save(); renderReview(); };
 $('#btnPrev').onclick = () => move(-1); $('#btnNext').onclick = () => move(1);
 $('#btnAddCard').onclick = () => {
   const c = curCard(); const id = nextId();
@@ -8570,10 +8645,14 @@ async function yankCard(){
 function toggleSidebar(open){
   const on = open === undefined ? !document.body.classList.contains('sb-open') : open;
   document.body.classList.toggle('sb-open', on); try { localStorage.setItem('acs-sidebar', on ? '1' : '0'); } catch {}
+  syncSidebarInert();
   setTimeout(checkCompact, 200);
 }
+// a closed sidebar is off screen: keep its controls out of the Tab order and away from screen readers
+function syncSidebarInert(){ const on = document.body.classList.contains('sb-open'); $('#sidebar').inert = !on; $('#sbHandle').setAttribute('aria-expanded', on); }
 $('#sbHandle').onclick = () => toggleSidebar();
 try { if (localStorage.getItem('acs-sidebar') === '1' && !matchMedia('(max-width:700px)').matches) document.body.classList.add('sb-open'); } catch {}
+syncSidebarInert();
 let PANE = 'preview';
 try { PANE = localStorage.getItem('acs-pane') || 'preview'; } catch {}
 function setPane(p){
@@ -8583,8 +8662,8 @@ function setPane(p){
 }
 $('#paneSeg').onclick = e => { const b = e.target.closest('button'); if (b) setPane(b.dataset.pane); };
 /* layout from the width actually available to the page (sidebar open or not):
-   wide >= 1320px: 3 columns · compact: cards | editor+preview · phone < 700px: one column, drawer + bottom bar */
-const LAYOUT_WIDE = 1320, LAYOUT_PHONE = 700;
+   wide >= 1180px: 3 columns (a 13" MacBook keeps them) · compact: cards | editor+preview · phone < 700px: one column, drawer + bottom bar */
+const LAYOUT_WIDE = 1180, LAYOUT_PHONE = 700;
 function checkCompact(){
   const r = $('#reviewUI'); if (!r) return;
   const w = $('main').clientWidth;
@@ -8785,7 +8864,7 @@ function cleanBridgeOpts(agent, o){
   return out;
 }
 const DEFAULT_SETTINGS = {
-  version: 2,
+  version: 3,
   swipe: {dist: 25, angle: 50, effects: true},   // touch screens: % of card width, degrees off horizontal, stars
   showAnalytics: true,                             // the Analytics tab (Settings → Tabs)
   promptFile: false,                               // Copy saves big prompts as a file to attach (the helper reads blocks from it)
@@ -8798,7 +8877,7 @@ const DEFAULT_SETTINGS = {
   grFilter: {match: 'all', conds: []},             // its filter: [{key, deny, a: {arguments}}], allow all / any
   fixPresets: [],                                  // your own presets there: [{name, rules, task?, filter?}]
   keys: {exclude: ['q'], change: ['w'], approve: ['d'], reset: ['r'], next: ['Meta', 'ArrowRight'], prev: ['ArrowLeft'],
-         flip: ['Tab'], copy: ['c'], pane: ['e'], order: ['o'], image: ['i'], sidebar: ['\\']},
+         flip: [' '], copy: ['c'], pane: ['e'], order: ['o'], image: ['i'], sidebar: ['\\']},
   leader: [
     {key: 'w', text: '', then: 'focus'},
     {key: 'f', text: "I don't understand this card", then: 'next'},
@@ -8817,6 +8896,9 @@ function mergeSettings(j){
   if (j && j.keys) for (const k of Object.keys(out.keys)) if (Array.isArray(j.keys[k])) out.keys[k] = j.keys[k].map(String);
   // v2 swapped the defaults (Q exclude, D approve); move people who never changed the old defaults (Q approve, D exclude) over
   if (j && j.keys && !(j.version >= 2) && J(j.keys.approve) === J(['q']) && J(j.keys.exclude) === J(['d'])){ out.keys.approve = ['d']; out.keys.exclude = ['q']; }
+  // Tab moves keyboard focus and is never a review key (v3 moved flip from Tab to Space)
+  for (const k of Object.keys(out.keys)) out.keys[k] = out.keys[k].filter(x => x !== 'Tab');
+  if (!out.keys.flip.length) out.keys.flip = [' '];
   if (j && j.showAnalytics === false) out.showAnalytics = false;
   if (j && j.promptFile === true) out.promptFile = true;
   if (j && j.showCopy === true) out.showCopy = true;   // on only when chosen: settings saved before it existed hide them too
@@ -8860,9 +8942,12 @@ function applyTabs(){
   if (b){ b.hidden = !on; if (!on && b.classList.contains('active')) showTab('review'); }
   let i = 0; $$('#tabs button').forEach(x => { if (!x.hidden){ const n = x.querySelector('.n'); if (n) n.textContent = ++i; } });
 }
-/** Prompt transfer controls follow the saved preference, including before bridge setup.
+/** Prompt transfer controls: hidden only when a Mac is paired (▶ Run on Mac takes their place) and you haven't chosen
+    to show them; with no Mac, Copy is the way to send a prompt, so it is always shown.
     Manual transfer reveals them everywhere and persists the choice for the next visit. */
-function copyHidden(){ return !SET.showCopy; }
+// (BR is declared further down the bundle: reading it before then throws, which means no Mac is known yet)
+function macPaired(){ try { return !!Store.hosted && !!(BR.devices || []).length; } catch { return false; } }
+function copyHidden(){ return !SET.showCopy && macPaired(); }
 function revealManualTransfer(){ SET.showCopy = true; saveSettings(); }
 function applyCopyButtons(){
   const off = copyHidden();
@@ -8896,6 +8981,7 @@ $('#leaderMenu').addEventListener('click', e => { const r = e.target.closest('[d
 function runLeader(item){
   hideLeader();
   const c = curCard(); if (!c) return;
+  if (!curShown()) return toast('No card in this view - clear the search or filter first');
   if (item.text){ c.feedback = c.feedback && c.feedback.trim() && !c.feedback.includes(item.text) ? c.feedback.trim() + '\n' + item.text : (c.feedback && c.feedback.includes(item.text) ? c.feedback : item.text); }
   setCardStatus(c, 'change'); save();
   $('#edFeedback').value = c.feedback || '';
@@ -8944,7 +9030,9 @@ document.addEventListener('keydown', e => {
   if (keyMatches('sidebar', e.key) && !e.target.closest('input,textarea,select,[contenteditable]') && !e.metaKey && !e.ctrlKey){ e.preventDefault(); toggleSidebar(); return; }
   if (!reviewKeysLive()) return;
   if (e.target.closest('input,textarea,select,[contenteditable]')){ if (e.key === 'Escape') e.target.blur(); return; }
-  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab') return;
+  // Space / Enter on a focused button, link or list row does what it does there, not a review action
+  if ((e.key === ' ' || e.key === 'Enter') && !leader && e.target.closest('button,a,summary,[tabindex],[role=button]')) return;
   if (e.key === ' ' && !leader){ side = side === 'front' ? 'back' : 'front'; renderPreview(); e.preventDefault(); return; }
   if (e.key === 'j' && !leader){ move(1); return; } if (e.key === 'k' && !leader){ move(-1); return; }
   reviewAction(e.key, e);
@@ -9148,7 +9236,7 @@ document.addEventListener('keydown', e => {
   e.preventDefault(); e.stopPropagation();
   const kc = capturing;
   if (MOD_KEYS.includes(e.key)){ kc.dataset.mod = e.key; return; }  // decided on keyup (a tap)
-  commitCapture(kc, e.key === 'Escape' ? null : e.key === 'Backspace' ? '' : e.key);
+  commitCapture(kc, e.key === 'Escape' || e.key === 'Tab' ? null : e.key === 'Backspace' ? '' : e.key);
 }, true);
 document.addEventListener('keyup', e => { if (capturing && MOD_KEYS.includes(e.key) && capturing.dataset.mod === e.key){ e.preventDefault(); commitCapture(capturing, e.key); } }, true);
 function commitCapture(kc, key){
@@ -9886,6 +9974,7 @@ function exportCards(){ const which = ($('input[name=exWhich]:checked') || {}).v
   const onlyScope = scopeNode() && ($('input[name=exScope]:checked') || {}).value === 'scope';
   return ordered(S.cards.filter(c => (which === 'ok' ? c.status === 'ok' : c.status !== 'drop') && (!onlyScope || inScope(c))), ord); }
 /* ====================================================================== ANALYTICS */
+let exporting = false;   // an .apkg is being built (Export keeps its button disabled until it is done)
 const anaCountSoon = debounce(() => {
   const C = ck(), cs = J(C), live = S.cards.filter(c => c.status !== 'drop');
   const n = live.filter(c => checksOf(c, C, cs).some(x => x.level === 'E')).length;
@@ -9991,6 +10080,7 @@ function renderExport(){
   if (un && ($('input[name=exWhich]:checked') || {}).value === 'ok') w.push(`<div class="note warn">${un} card(s) are unreviewed and will be skipped.</div>`);
   if (missing.size) w.push(`<div class="note bad">${missing.size} image(s) still missing: ${esc([...missing].slice(0, 6).join(', '))}${missing.size > 6 ? '…' : ''}</div>`);
   $('#exWarn').innerHTML = w.join('');
+  if (!exporting){ $('#btnExport').disabled = !cards.length; $('#btnExport').title = cards.length ? '' : 'No cards to export with the current selection'; }
   $('#exOrderWrap').hidden = !hasOrder();
   const decks = [...new Set(cards.map(cardDeck))];
   $('#exDecks').innerHTML = decks.length > 1 ? `Sub-decks (${decks.length}): ` + decks.map(d => `<code>${esc(d)}</code> ${cards.filter(c => cardDeck(c) === d).length}`).join(' · ') : '';
@@ -10115,13 +10205,13 @@ async function exportApkg(cards, deckName, progress = () => {}, share = false){
 $('#btnExport').onclick = async () => {
   const cards = exportCards(); if (!cards.length) return toast('No cards to export with the current selection');
   const deckName = ($('#exDeck').value || S.deck || 'AI Generated Deck').trim();
-  $('#btnExport').disabled = true; $('#exResult').innerHTML = '<div class="note">Building…</div>';
+  $('#btnExport').disabled = true; exporting = true; $('#exResult').innerHTML = '<div class="note">Building…</div>';
   try {
     const r = await exportApkg(cards, deckName, t => { $('#exResult').innerHTML = `<div class="note">${esc(t)}</div>`; }, true);
     $('#exResult').innerHTML = `<div class="note ok">${r.shareFile ? 'Built' : 'Downloaded'} <b>${esc(r.fname)}</b> - ${r.notes} notes → ${r.cards} cards, ${r.media} images (${(r.blob.size / 1024).toFixed(0)} KB)${r.pics || r.passages ? `; source pictures on ${r.pics} card(s), quoted passages on ${r.passages}` : ''}.</div>`;
     if (r.shareFile) offerApkgShare($('#exResult .note'), r.shareFile);
   } catch (e) { console.error(e); $('#exResult').innerHTML = `<div class="note bad">Export failed: ${esc(e.message)}</div>`; }
-  $('#btnExport').disabled = false;
+  exporting = false; $('#btnExport').disabled = false;
 };
 
 /* ====================================================================== SOURCE PICTURE in each card's Source */
@@ -10346,6 +10436,8 @@ function irRender(){
     return;
   }
   const st = mediaState(n), m = S.media[n] || {}, cards = uses.get(n) || [], v = imgVerdict(n);
+  // an image that isn't there can be marked broken, never approved
+  $('#irOk').disabled = st !== 'ok'; $('#irOk').title = st === 'ok' ? '' : 'This image is not loaded - provide it first, or mark it broken';
   $('#irImg').innerHTML = st === 'ok' ? `<img src="${mediaURL(n)}" alt="${esc(n)}">` : `<img src="${MISSING_SVG(n, st)}" alt="">`;
   const cap = imgCaption(n, cards[0]);
   $('#irSide').innerHTML = `<div class="row" style="gap:6px;flex-wrap:wrap"><code style="word-break:break-all">${esc(n)}</code>
@@ -10360,6 +10452,7 @@ function irRender(){
 function irGo(d){ IR.i = Math.max(0, Math.min(IR.list.length - 1, IR.i + d)); irRender(); }
 function irDecide(v){
   const n = IR.list[IR.i]; if (!n) return;
+  if (v === 'ok' && mediaState(n) !== 'ok') return toast('This image is not loaded - provide it first, or mark it broken');
   setImgVerdict(n, v, $('#irNote').value.trim());
   const f = $('#irFilter').value;
   // in a filtered view the decided image leaves the list; otherwise move on to the next one
@@ -11203,6 +11296,8 @@ async function loadAskResult(j){
 function renderAsk(){
   if (!$('#askList')) return;
   $('#askRun').hidden = !bridgeReady();
+  // the offline Studio has no Mac bridge (and no setting for it): lead with what works there
+  if (!Store.hosted) $('#askHow').innerHTML = 'Use <i>Copy for a chat</i>: it copies the prompt and downloads the project files to attach. (<b>▶ Run on Mac</b> is in the online version.)';
   renderAskInfo();
   const jobs = askJobs();
   $('#askList').innerHTML = jobs.length ? jobs.map(j => {

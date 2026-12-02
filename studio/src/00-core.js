@@ -15,12 +15,13 @@ const CARD_CSS = `.card{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",
 .aa-src-shot img{display:block;max-width:100%;margin-top:6px;border:1px solid rgba(127,127,127,.35);border-radius:6px}
 .aa-src-excerpt{margin-top:6px;padding:6px 10px;border-left:3px solid #e0a000;background:rgba(224,160,0,.07);border-radius:0 6px 6px 0;font-size:.92em;white-space:pre-wrap;line-height:1.45}
 .aa-src-excerpt mark{background:rgba(255,214,0,.55);color:inherit;border-radius:2px;padding:0 1px}
-.nightMode .aa-src-excerpt mark{background:rgba(255,196,0,.35)}
+.nightMode .aa-src-excerpt mark{background:#ffd54a;color:#1f2328}
 .front{font-size:1.12em;font-weight:600;line-height:1.4}
 hr#answer{border:none;border-top:2px solid #d0d7de;margin:16px 0}
 .aa-answer{font-size:1.05em;font-weight:700;color:#0b4f9c;background:#e8f1fb;border-radius:8px;padding:8px 12px;margin:2px 0 10px}
 .extra{margin-top:14px;padding-top:10px;border-top:1px dashed #d0d7de;font-size:.92em;color:#3d444d}
-.source{margin-top:12px;font-size:.7em;color:#8b949e}
+.source{margin-top:12px;font-size:.7em;color:#636c76}
+.nightMode .source{color:#8b949e}
 img{max-width:100%;max-height:440px;height:auto;display:block;margin:12px auto;border-radius:6px}
 figure.aa-fig{margin:12px 0;text-align:center}
 figure.aa-fig img{margin-bottom:4px}
@@ -75,13 +76,27 @@ pre code,code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 .nightMode .hljs-comment,.nightMode .hljs-quote{color:#8b949e}.nightMode .hljs-built_in,.nightMode .hljs-symbol{color:#ffa657}.nightMode .hljs-meta,.nightMode .hljs-tag,.nightMode .hljs-name{color:#7ee787}`;
 function loadScript(src){ return new Promise((res, rej) => { const s3 = document.createElement('script'); s3.src = src; s3.onload = res; s3.onerror = () => rej(new Error('could not load ' + src)); document.head.appendChild(s3); }); }
 const KATEX = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/';
-let katexLoading = null;
+let katexLoading = null, katexFailedAt = 0;
 /** render \( … \) and \[ … \] the way Anki's MathJax will (KaTeX loads the first time a card has maths) */
-async function renderMath(root){
+async function renderMath(root, retry){
   if (!/\\\(|\\\[/.test(root.textContent)) return;
   if (!window.renderMathInElement){
+    // after a failed download, try again on its own only every 30 s (Retry tries at once)
+    if (!katexLoading && !retry && Date.now() - katexFailedAt < 30000) katexLoading = Promise.resolve();
     katexLoading = katexLoading || loadScript(KATEX + 'katex.min.js').then(() => loadScript(KATEX + 'contrib/auto-render.min.js')).catch(() => null);
-    await katexLoading; if (!window.renderMathInElement) return;
+    await katexLoading;
+    if (!window.renderMathInElement){
+      // say so, instead of leaving raw LaTeX that looks like a broken card; Retry tries the download again
+      katexLoading = null; katexFailedAt = Date.now();
+      if (root.isConnected && !root.querySelector('.aa-math-err')){
+        const n = document.createElement('div'); n.className = 'aa-math-err';
+        n.style.cssText = 'font:13px/1.4 system-ui,sans-serif;margin:0 0 10px;padding:6px 10px;border-radius:6px;background:rgba(224,160,0,.14);border-left:3px solid #e0a000';
+        n.innerHTML = 'Maths preview unavailable: KaTeX could not be downloaded (offline?). The LaTeX below is fine for Anki. <button type="button" style="margin-left:6px">Retry</button>';
+        n.querySelector('button').onclick = () => { n.remove(); renderMath(root, true); };
+        root.prepend(n);
+      }
+      return;
+    }
   }
   if (!root.getRootNode().querySelector('link[data-katex]')){ const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = KATEX + 'katex.min.css'; l.dataset.katex = 1; (root.getRootNode().host ? root.getRootNode() : document.head).prepend(l); }
   try { renderMathInElement(root, {delimiters: [{left: '\\(', right: '\\)', display: false}, {left: '\\[', right: '\\]', display: true}], throwOnError: false, ignoredTags: ['pre', 'code', 'textarea']}); } catch (e) { console.warn('math', e); }

@@ -2,10 +2,14 @@
 function toggleSidebar(open){
   const on = open === undefined ? !document.body.classList.contains('sb-open') : open;
   document.body.classList.toggle('sb-open', on); try { localStorage.setItem('acs-sidebar', on ? '1' : '0'); } catch {}
+  syncSidebarInert();
   setTimeout(checkCompact, 200);
 }
+// a closed sidebar is off screen: keep its controls out of the Tab order and away from screen readers
+function syncSidebarInert(){ const on = document.body.classList.contains('sb-open'); $('#sidebar').inert = !on; $('#sbHandle').setAttribute('aria-expanded', on); }
 $('#sbHandle').onclick = () => toggleSidebar();
 try { if (localStorage.getItem('acs-sidebar') === '1' && !matchMedia('(max-width:700px)').matches) document.body.classList.add('sb-open'); } catch {}
+syncSidebarInert();
 let PANE = 'preview';
 try { PANE = localStorage.getItem('acs-pane') || 'preview'; } catch {}
 function setPane(p){
@@ -15,8 +19,8 @@ function setPane(p){
 }
 $('#paneSeg').onclick = e => { const b = e.target.closest('button'); if (b) setPane(b.dataset.pane); };
 /* layout from the width actually available to the page (sidebar open or not):
-   wide >= 1320px: 3 columns · compact: cards | editor+preview · phone < 700px: one column, drawer + bottom bar */
-const LAYOUT_WIDE = 1320, LAYOUT_PHONE = 700;
+   wide >= 1180px: 3 columns (a 13" MacBook keeps them) · compact: cards | editor+preview · phone < 700px: one column, drawer + bottom bar */
+const LAYOUT_WIDE = 1180, LAYOUT_PHONE = 700;
 function checkCompact(){
   const r = $('#reviewUI'); if (!r) return;
   const w = $('main').clientWidth;

@@ -1,5 +1,6 @@
 /** Settings → Prompts → "Show the 📋 Copy buttons": off by default (also for settings saved before it existed), kept
-    when saved, and revealing manual transfer in every flow, with or without a Mac. The shipped Studio source, in a fresh JS realm. */
+    when saved, and revealing manual transfer in every flow. The setting only hides Copy while a Mac is paired: without
+    one, Copy is how a prompt is sent, so it always shows. The shipped Studio source, in a fresh JS realm. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -11,7 +12,7 @@ function stub(): any {
   const el: Record<string, unknown> = {};
   return f;
 }
-function settings(stored: unknown, bridge: { ready: boolean } = { ready: true }) {
+function settings(stored: unknown, bridge: { ready: boolean } = { ready: true }, mac = true) {
   const local = new Map<string, string>(stored === undefined ? [] : [["acs-settings", JSON.stringify(stored)]]);
   const listeners: Record<string, Function[]> = {};
   const manual = Array.from({length: 5}, () => ({hidden: false}));
@@ -20,7 +21,8 @@ function settings(stored: unknown, bridge: { ready: boolean } = { ready: true })
   const ctx = createContext({
     JSON, Object, Array, Number, String, Math, Set, Map, console,
     localStorage: { getItem: (k: string) => local.get(k) ?? null, setItem: (k: string, v: string) => local.set(k, v) },
-    Store: { putSettings: async (s: unknown) => { put.push(JSON.parse(JSON.stringify(s))); } },
+    Store: { hosted: mac, putSettings: async (s: unknown) => { put.push(JSON.parse(JSON.stringify(s))); } },
+    ...(mac ? { BR: { devices: [{ id: "d1" }] } } : {}),   // no BR at all = the bridge code hasn't run yet
     document: { body: { classList: { toggle: (c: string, on: boolean) => (on ? cls.add(c) : cls.delete(c)) } }, addEventListener(type: string, fn: Function) { (listeners[type] ||= []).push(fn); } },
     $: () => stub(), $$: (q: string) => (q === ".brRun" ? brRun : q === ".manualTransfer" ? manual : []),
     CHECK_DEFAULTS: {}, CHECK_DEFS: [], FMT_KEYS: [], FIX_RULES: [], J: JSON.stringify,
@@ -62,7 +64,21 @@ test("hidden: the page gets hide-copy and ▶ Run on Mac becomes the main button
   assert.ok(!s.cls.has("hide-copy")); assert.ok(!s.brRun[0].cls.has("primary"));
 });
 
-test("the saved preference applies without a bridge and survives pairing changes", () => {
+test("with no Mac paired, Copy shows whatever the setting says, and Manual transfer isn't needed", () => {
+  for (const showCopy of [false, true]) {
+    const s = settings({showCopy}, {ready: false}, false);
+    s.run("applyCopyButtons()");
+    assert.equal(s.run("copyHidden()"), false);
+    assert.equal(s.cls.has("hide-copy"), false);
+    assert.ok(s.manual.every(b => b.hidden));
+    s.run("BR = {devices: []}; Store.hosted = true; applyCopyButtons()");   // the bridge loaded: still no device
+    assert.equal(s.run("copyHidden()"), false);
+    s.run("BR.devices = [{id: 'd1'}]; applyCopyButtons()");                 // paired: the setting decides
+    assert.equal(s.run("copyHidden()"), !showCopy);
+  }
+});
+
+test("the saved preference applies while a Mac is paired, ready or not", () => {
   for (const showCopy of [false, true]) {
     const bridge = {ready: false}, s = settings({showCopy}, bridge);
     for (const ready of [false, true, false]) {
@@ -74,12 +90,19 @@ test("the saved preference applies without a bridge and survives pairing changes
   }
 });
 
-test("before bridge initialization the default stays hidden and Manual transfer remains available", () => {
-  const s = settings(undefined);
+test("before the bridge code has run, no Mac is known, so Copy shows", () => {
+  const s = settings(undefined, {ready: false}, false);
   s.run("bridgeReady = () => { throw new ReferenceError('BR is not defined'); }");
   s.run("renderKeyHints()");
-  assert.equal(s.run("copyHidden()"), true);
-  assert.ok(s.manual.every(b => !b.hidden));
+  assert.equal(s.run("copyHidden()"), false);
+  assert.ok(s.manual.every(b => b.hidden));
+});
+
+test("Tab is never a review key: flip moved to Space, and saved settings lose Tab", () => {
+  const keys = (stored: unknown) => JSON.parse(JSON.stringify(settings(stored).SET.keys));   // out of the other realm
+  assert.deepEqual(keys(undefined).flip, [" "]);
+  assert.deepEqual(keys({ version: 2, keys: { flip: ["Tab"] } }).flip, [" "]);
+  assert.deepEqual(keys({ version: 2, keys: { flip: ["Tab", "f"], approve: ["Tab", "d"] } }), { ...keys(undefined), flip: ["f"], approve: ["d"] });
 });
 
 test("Manual transfer in every flow reveals all controls and persists locally and to the account", () => {
